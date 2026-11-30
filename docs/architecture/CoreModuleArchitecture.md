@@ -64,8 +64,8 @@ logic with **zero** real Core Repository involved.
                    Core Contract (interface)
                     ┌──────────┴──────────┐
                     │                     │
-           CoreAuthorizationAdapter   (future)
-           CoreMembershipAdapter      WordPressAdapter
+           CoreAuthorizationAdapter
+           CoreMembershipAdapter
            CoreProductionContextAdapter
            CoreIdentityAdapter
            CoreOrganizationContextAdapter
@@ -73,7 +73,12 @@ logic with **zero** real Core Repository involved.
                     │
             StageArt Core's own
         Application/Domain/Infrastructure
-              (unchanged internals)
+              (current implementation)
+
+WordPress-specific REST / Persistence / Identity / Lifecycle adapters
+belong to the outer runtime boundary, not this Module-to-Core Contract
+diagram. The independent StageArt runtime will replace those adapters;
+it does not require a WordPressAdapter as its target.
 ```
 
 A Module depends on the Contract (an interface in
