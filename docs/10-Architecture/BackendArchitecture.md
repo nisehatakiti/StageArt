@@ -1763,9 +1763,13 @@ Domain Entity
 
 # 63. WordPress Integration
 
-StageArtをWordPress Pluginとして
-実装する場合でも、
-WordPressをInfrastructureとして扱う。
+StageArtは独立したアプリケーションであり、
+WordPressは必須ランタイムではない。
+
+現在のBackend実装はWordPress上で動作しているが、
+その場合でもWordPressをInfrastructureとして扱い、
+WordPress依存部分は独立した実行環境への移行対象とする
+（`docs/architecture/CoreModuleArchitecture.md` §12）。
 
 基本構造：
 

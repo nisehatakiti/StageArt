@@ -20,7 +20,7 @@ The user should not be required to understand internal Domain Models such as Pro
 
 ---
 
-## 2. StageArt Core Business Flow
+## 2. StageArt Business Flow
 
 The core business structure is:
 

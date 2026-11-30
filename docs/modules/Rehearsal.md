@@ -3,9 +3,12 @@
 Status: **Implemented** (Backend + Web), **fully Contract-adopted**
 (Phase 2), and, as of Phase 3, **package-boundary-consolidated** - the
 first Module with its own `ModuleDescriptor`/`*ModuleBootstrap`/
-`*Installer` (`plugin/src/Rehearsal/`), proven extractable into a
-separate WordPress Plugin by real Bootstrap Isolation Tests, not just
-claimed in docs. See `docs/architecture/WordPressPluginModuleBoundary.md`
+`*Installer` (`plugin/src/Rehearsal/`), its Module boundary proven by
+real Bootstrap Isolation Tests, not just claimed in docs. (Earlier
+wording described this as "proven extractable into a separate
+WordPress Plugin"; separate WordPress Plugin distribution is a past
+concept, not current policy - Rehearsal is an internal Domain Module of
+the StageArt application.) See `docs/architecture/WordPressPluginModuleBoundary.md`
 for the full Phase 3 detail; this file stays the per-Module summary.
 The template the Ticket and Accounting Modules should follow.
 
