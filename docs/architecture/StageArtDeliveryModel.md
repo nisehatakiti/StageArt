@@ -1,6 +1,40 @@
-# StageArt Delivery Model: Hosted Service + WordPress Plugin Products
+# StageArt Delivery Model: Hosted Service + WordPress Plugin Products (Superseded)
 
-Status: Confirmed Blueprint (Phase 4 §4). Formalizes the two-pronged
+Status: **Superseded (2026-11-30).** Kept as a historical record of a
+past concept only; it is not current policy.
+
+> **Superseded notice (2026-11-30)**
+>
+> - The "WordPress Plugin Products" model below - distributing a
+>   "StageArt Core" Plugin plus separately sold Module Plugins to
+>   third-party WordPress sites - was **not adopted**. It is not part of
+>   the current StageArt policy.
+> - StageArt is an **independent application** that owns its API,
+>   database, authentication, Web / mobile clients and Background Worker.
+>   WordPress is not a required runtime; the WordPress dependencies left
+>   in the current backend are migration targets. Domain Modules
+>   (Rehearsal, Accounting, Ticket, ...) are internal functional units of
+>   that one application, not separately distributed products.
+> - "StageArt Core" / "StageArt Core Plugin" in this document meant
+>   StageArt's own internal Core (today's Core Module,
+>   `plugin/src/Core/`). It has **no relation** to StageArtCore, which is
+>   a separate WordPress plugin project.
+> - The `IdentityContract` resolution by WordPress User ID cited in §5 as
+>   a design that "needs no StageArt-specific identity concept" is, under
+>   the current policy, a **constraint of the current implementation**
+>   and a migration target for StageArt-owned authentication
+>   (`docs/architecture/CoreModuleArchitecture.md` §4, §12).
+> - Section references below (e.g. `CoreModuleArchitecture.md` §12,
+>   `WordPressPluginModuleBoundary.md` §5) point to sections that have
+>   since been rewritten for the standalone policy.
+>
+> Current policy: `docs/10-Architecture/SystemBoundary.md`,
+> `docs/architecture/CoreModuleArchitecture.md` (§12 "Standalone
+> Application Runtime Boundary"), `docs/architecture/
+> WordPressPluginModuleBoundary.md` (Module Package Boundary, §5
+> "Runtime Composition / Migration Boundary").
+
+Original status (historical): Confirmed Blueprint (Phase 4 §4). Formalizes the two-pronged
 delivery model `03-ModularArchitecture.md` §7 already gestured at
 ("将来的な販売構想として...個別製品化を想定する") but never named or
 distinguished explicitly. This document names the two models, states
@@ -10,6 +44,9 @@ supports each - not a plan to build a second deployment today.
 ---
 
 # 1. The two models
+
+> Historical: of the two models below, "WordPress Plugin Products" was
+> not adopted (see the Superseded notice above).
 
 **StageArt Hosted** - StageArt operates the WordPress installation
 itself (today: the ConoHa dev/production environment behind
@@ -115,6 +152,11 @@ this is a naming/formalization pass, not an implementation phase.
 ---
 
 # 5. Why this matters for day-to-day decisions
+
+> Historical (superseded 2026-11-30): this decision rule is **not** to be
+> applied to new work. New features are checked against the standalone
+> StageArt Application boundary (`CoreModuleArchitecture.md` §12), not
+> against a single-site WordPress Plugin Product.
 
 Going forward, when adding a feature or a new Contract, ask: *does this
 assume StageArt Hosted's multi-tenant shape, or does it stay valid for

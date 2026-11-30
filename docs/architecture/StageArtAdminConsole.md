@@ -15,11 +15,15 @@ The Admin Console is the preferred surface for information that benefits from a 
 
 ## Relationship with WordPress
 
-WordPress remains the host and authentication/infrastructure platform. The StageArt Admin Console may be implemented inside the WordPress administration area as StageArt-owned admin pages rather than overloading the standard WordPress Users screen.
+StageArt is an independent application that owns its API, database, authentication, Web / mobile clients and Background Worker. WordPress is not a required runtime (`docs/10-Architecture/SystemBoundary.md`, `docs/architecture/CoreModuleArchitecture.md` §12).
 
-The conceptual distinction remains:
+**Current implementation (fact):** the current backend still runs on WordPress, and the existing StageArt admin pages (`plugin/src/Presentation/Admin/*`, e.g. `AccountManagementAdminPage`, `AdminConsoleAccountAdminPage`, `OrganizationAdminPage`) are implemented inside the WordPress administration area as StageArt-owned admin pages rather than overloading the standard WordPress Users screen. Authentication for those pages currently relies on WordPress.
 
-- WordPress User: host-level authentication account.
+**Target:** StageArt owns its own administration surface and authentication. The WordPress-admin-hosted implementation is a migration target, not a permanent design requirement. This document does not change the current implementation.
+
+The conceptual distinction in the current implementation remains:
+
+- WordPress User: host-level authentication account in the current WordPress-hosted implementation (a migration target for StageArt-owned authentication).
 - StageArt Person: StageArt domain identity and membership subject.
 
 StageArt-specific operational information should primarily be managed through StageArt-owned admin pages. The standard WordPress User UI may be extended where useful, but it is not the canonical StageArt Person management surface.
@@ -59,7 +63,7 @@ Suggested areas:
 - Ticket management
 - Production settings
 
-This scope is always constrained by StageArt Organization / Production authorization and must not become a shortcut around domain permissions merely because the UI is hosted inside WordPress admin.
+This scope is always constrained by StageArt Organization / Production authorization and must not become a shortcut around domain permissions merely because the UI is currently hosted inside WordPress admin.
 
 ## Ticket and Performance Dashboard
 
@@ -119,21 +123,21 @@ Use the Admin Console primarily for management and analysis:
 
 A feature may have both surfaces when appropriate. For example, ticket information may be visible in StageArt Web while detailed sales analytics are concentrated in the Admin Console.
 
-## WordPress Plugin Productization
+## Modules and the Admin Console
 
-The Admin Console concept is compatible with independent WordPress modules.
-
-For example, the future Performance & Ticket Module may add its own WordPress administration menu and dashboard:
+Modules (Performance & Ticket, Rehearsal, Accounting, ...) are internal functional units of the StageArt application. A module may contribute its own management menu and dashboard to the StageArt Admin Console, for example:
 
 Performance & Ticket
-├─ Productions / Events
+├─ Productions
 ├─ Performance Sessions
 ├─ Tickets
 └─ Sales Dashboard
 
-When the module is used together with StageArt Core, it receives Production context through Core Contracts. When physically extracted as an independent WordPress plugin in the future, a host adapter may provide equivalent event/production context.
+The module receives Production context from the Core Module through Core Contracts.
 
 The module boundary and business rules remain authoritative; the Admin Console is a presentation and management surface, not a replacement domain model.
+
+> **Past concept (not adopted as current policy).** This section was formerly titled "WordPress Plugin Productization" and described modules physically extracted as independent WordPress plugins, each adding its own WordPress administration menu, with a host adapter providing event/production context when used without "StageArt Core" (meaning StageArt's internal Core Module, unrelated to the separate StageArtCore project). Selling or distributing modules as WordPress plugins is not adopted.
 
 ## Architecture Principle
 
@@ -146,9 +150,9 @@ The final direction is therefore:
 
 **Management UI**
 
-- StageArt Admin Console, initially compatible with WordPress Admin
+- StageArt Admin Console (currently implemented as StageArt-owned pages inside WordPress Admin; target: a StageArt-owned administration surface)
 
-This separation is a Blueprint decision and should guide future dashboard, ticket analytics, and plugin-product design.
+This separation is a Blueprint decision and should guide future dashboard, ticket analytics, and module management UI design.
 
 ---
 

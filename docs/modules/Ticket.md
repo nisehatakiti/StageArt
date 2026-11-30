@@ -26,7 +26,7 @@ IssuedTicket
 CheckIn
 ```
 
-`Production` remains a **StageArt Core** concept.
+`Production` remains a **Core Module** concept (StageArt's internal Core Module; unrelated to the separate StageArtCore WordPress plugin project).
 
 `PerformanceSession` and all ticketing concepts below it belong to this Module.
 
@@ -71,7 +71,7 @@ Each PerformanceSession may have its own TicketTypes, prices, sales availability
 
 ## Core / Module Boundary
 
-### StageArt Core owns
+### Core Module owns
 
 - Organization
 - Project
@@ -101,11 +101,11 @@ A PerformanceSession always belongs to exactly one Production through the Produc
 
 ## Why PerformanceSession belongs with Ticket
 
-The relationship between a Production and its concrete public performances is part of the same reusable business capability as ticket management.
+The relationship between a Production and its concrete public performances is part of the same business capability as ticket management.
 
 Without PerformanceSession, Ticket would have to invent its own event/date structure.
 
-Keeping them together makes the module reusable outside StageArt as a future WordPress plugin:
+Keeping them together gives the module one coherent responsibility inside StageArt:
 
 ```text
 Event / Production
@@ -119,37 +119,27 @@ Reservations
 Check-in
 ```
 
-Therefore the WordPress product boundary should be a single **Performance & Ticket Plugin**, while StageArt Core provides the Production context when the module runs inside StageArt.
+The Core Module provides the Production context; the module owns everything from PerformanceSession downwards.
 
-## WordPress Plugin Reuse Goal
+## Module Context (formerly "WordPress Plugin Reuse Goal")
 
-The future plugin must support two hosting modes through adapters.
-
-### StageArt mode
+The module is an internal functional unit of the StageArt application. It runs only inside StageArt:
 
 ```text
-StageArt Core
+Core Module
     ↓ Contract
 Performance & Ticket Module
 ```
 
 The module receives Production, Identity, Membership and Authorization information through Core Contracts.
 
-### Standalone WordPress mode
+The module itself must not depend on Core Module concrete entities or WordPress-specific business models. The purpose is StageArt's own maintainability and the ability to move StageArt to its own, WordPress-independent runtime without changing the module's business logic (`docs/architecture/CoreModuleArchitecture.md` §12).
 
-```text
-WordPress host / Event adapter
-        ↓ Contract
-Performance & Ticket Module
-```
-
-The same Module code should be reusable when another WordPress plugin or host application provides an Event/Production-like context.
-
-The module itself must not depend on StageArt Core concrete entities or WordPress-specific business models.
+> **Past concept (not adopted as current policy).** Earlier versions of this section described a "WordPress Plugin Reuse Goal": packaging this module as a single commercial **Performance & Ticket Plugin** for WordPress, with a "StageArt mode" (hosted by StageArt Core) and a "Standalone WordPress mode" (hosted by a WordPress host / Event adapter, so another WordPress plugin could provide the Event/Production context). Selling or distributing modules as independent WordPress plugins is not adopted under the current policy; StageArt is an independent application and WordPress is at most an optional external integration. "StageArt Core" in that wording meant StageArt's internal Core Module, not the separate StageArtCore project.
 
 ## Core Contract Usage
 
-When implementation begins, the module should depend only on `StageArt\Core\Contract\*` or equivalent host adapters, never directly on Core Domain or Infrastructure classes.
+When implementation begins, the module should depend only on `StageArt\Core\Contract\*`, never directly on Core Domain or Infrastructure classes.
 
 Expected StageArt contracts include:
 
@@ -278,9 +268,9 @@ The descriptor should declare:
 
 - moduleId: `performance-ticket`
 - module version
-- required Core/host contracts
+- required Core Contracts
 - owned database tables
-- required Core version when running inside StageArt
+- required Core Module version (an internal compatibility marker, not a release dependency)
 
 ## Database Ownership
 
@@ -350,11 +340,11 @@ Ticket, Reservation, IssuedTicket, and Check-in are **fully implemented** — re
 Two concrete deviations from this document's own architecture, disclosed so a future reader doesn't "fix" working code back toward this doc's original vision without a deliberate decision to do so:
 
 1. **Entity name is `Performance`, not `PerformanceSession`.** This document's "Confirmed Canonical Structure" names the concept `PerformanceSession`; the actual, shipped Domain Entity (and every layer built on it) is named `Performance`. Which name is authoritative between this doc and `docs/04-DomainModel/Performance.md`/`PerformanceSession.md` is itself unresolved — do not rename the working code to match this doc, and do not treat this doc's naming as the one to follow, without that decision being made explicitly first.
-2. **Performance and Ticket are separate module packages**, not merged into a single `plugin/src/PerformanceTicket/` package as this document's "Module Package Boundary" section describes. The standalone "Performance & Ticket" WordPress-plugin-extraction vision described throughout the rest of this document (reusable outside StageArt, adapter-based dual hosting mode, etc.) remains unimplemented and its priority undecided — it is a real forward-looking architecture note, not dead, but it should not be read as "nothing exists" the way the two replaced paragraphs claimed.
+2. **Performance and Ticket are separate module packages**, not merged into a single `plugin/src/PerformanceTicket/` package as this document's "Module Package Boundary" section describes. The standalone "Performance & Ticket" WordPress-plugin-extraction vision described throughout the rest of this document (reusable outside StageArt, adapter-based dual hosting mode, etc.) remains unimplemented and its priority undecided — it is a real forward-looking architecture note, not dead, but it should not be read as "nothing exists" the way the two replaced paragraphs claimed. *(Update 2026-11-30: that WordPress-plugin-extraction vision is now decided as **not adopted** - see "Module Context" above. This 2026-09-16 correction is otherwise kept as written, as a historical record.)*
 
 QR Ticket (`docs/04-DomainModel/QRTicket.md`) is the one piece of this document's scope that is genuinely unimplemented (confirmed: zero QR-ticket code anywhere) — Check-in today works via reservation-number/manual entry only.
 
-The rest of this document (Core Contract usage, package boundary vision, testing requirements for a future module extraction) is retained as-is as a real architectural proposal for a possible future refactor — it was not implemented, but that's a deliberate scope decision each time, not an oversight, and this correction does not evaluate whether that future refactor is still wanted.
+The rest of this document (Core Contract usage, package boundary vision, testing requirements for the module boundary) is retained as a real architectural proposal for a possible future internal refactor — it was not implemented, but that's a deliberate scope decision each time, not an oversight, and this correction does not evaluate whether that future refactor is still wanted.
 
 ## Confirmed Architectural Decision
 
@@ -368,4 +358,4 @@ PerformanceSession（公演回）
 Ticket
 ```
 
-The future commercial WordPress product is based on the same hierarchy and should be packaged as a reusable **Performance & Ticket Plugin**, rather than splitting PerformanceSession away from ticket management.
+PerformanceSession is not split away from ticket management; both stay within the Performance & Ticket responsibility of the StageArt application. (An earlier version of this decision also named a future commercial WordPress **Performance & Ticket Plugin** built on this hierarchy; that product concept is not adopted under the current policy.)
