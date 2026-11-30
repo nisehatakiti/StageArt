@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace StageArt\Application\OrganizationInvitation;
 
+use StageArt\Application\Person\AmbiguousPersonEmailException;
+use StageArt\Application\Person\FindPersonByEmailUseCase;
 use StageArt\Domain\Membership\Membership;
 use StageArt\Domain\Membership\MembershipRepositoryInterface;
 use StageArt\Domain\OrganizationInvitation\OrganizationInvitation;
@@ -27,20 +29,43 @@ use Throwable;
  * and logged, never allowed to break the registration response this
  * runs inside of, and never allowed to stop other outstanding
  * invitations for the same email from resolving.
+ *
+ * Owner check (the same rule as ResolveParticipantInvitationUseCase): the
+ * caller passes an address verified for `$personId`. Nothing is
+ * registered - no Membership, and the invitation stays unconsumed - when
+ * FindPersonByEmailUseCase finds that address to be a verified address of
+ * ANOTHER Person, or of several. No owner found (null) does not prove
+ * the address is nobody's - a Google-verified address may exist only on
+ * the Google sign-in side, outside that search - so null is resolved.
  */
 final class ResolveOrganizationInvitationUseCase
 {
     private OrganizationInvitationRepositoryInterface $invitations;
     private MembershipRepositoryInterface $memberships;
+    private FindPersonByEmailUseCase $findPersonByEmail;
 
-    public function __construct(OrganizationInvitationRepositoryInterface $invitations, MembershipRepositoryInterface $memberships)
-    {
+    public function __construct(
+        OrganizationInvitationRepositoryInterface $invitations,
+        MembershipRepositoryInterface $memberships,
+        FindPersonByEmailUseCase $findPersonByEmail
+    ) {
         $this->invitations = $invitations;
         $this->memberships = $memberships;
+        $this->findPersonByEmail = $findPersonByEmail;
     }
 
     public function execute(PersonId $personId, string $email): void
     {
+        try {
+            $owner = $this->findPersonByEmail->execute($email);
+        } catch (AmbiguousPersonEmailException $exception) {
+            return;
+        }
+
+        if ($owner !== null && $owner->id !== $personId->toString()) {
+            return;
+        }
+
         foreach ($this->invitations->findByEmail($email) as $invitation) {
             if (! $invitation->isUsable()) {
                 continue;

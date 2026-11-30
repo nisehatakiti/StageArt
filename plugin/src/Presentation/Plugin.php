@@ -380,7 +380,7 @@ final class Plugin
             $transactions,
             $participantEventRecorder
         );
-        $resolveOrganizationInvitation = new ResolveOrganizationInvitationUseCase($organizationInvitations, $memberships);
+        $resolveOrganizationInvitation = new ResolveOrganizationInvitationUseCase($organizationInvitations, $memberships, $findPersonByEmail);
         // Invitation policy (docs/03-InvitationAndEnrollmentPolicy.md,
         // 2026-11-27): Production invitations register the invited Person
         // the same way - at invitation time for a verified account

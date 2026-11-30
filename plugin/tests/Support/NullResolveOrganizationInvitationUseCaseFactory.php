@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace StageArt\Tests\Support;
 
 use StageArt\Application\OrganizationInvitation\ResolveOrganizationInvitationUseCase;
+use StageArt\Application\Person\FindPersonByEmailUseCase;
 
 /**
  * Mirrors NullResolveParticipantInvitationUseCaseFactory's own purpose:
@@ -18,7 +19,13 @@ final class NullResolveOrganizationInvitationUseCaseFactory
     {
         return new ResolveOrganizationInvitationUseCase(
             new InMemoryOrganizationInvitationRepository(),
-            new InMemoryMembershipRepository()
+            new InMemoryMembershipRepository(),
+            new FindPersonByEmailUseCase(
+                new InMemoryEmailCredentialRepository(),
+                new InMemoryUserAccountRepository(),
+                new InMemoryNotificationEmailRepository(),
+                new InMemoryPersonRepository()
+            )
         );
     }
 }

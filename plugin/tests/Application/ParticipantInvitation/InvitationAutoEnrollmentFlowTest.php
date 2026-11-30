@@ -75,7 +75,7 @@ final class InvitationAutoEnrollmentFlowTest extends TestCase
         $this->authMailer = new FakeAuthMailer();
         $this->google = new FakeGoogleIdTokenVerifier();
         $tokens = new InMemoryEmailVerificationTokenRepository();
-        $resolveOrganization = new ResolveOrganizationInvitationUseCase($this->organizationInvitations, $this->f->memberships);
+        $resolveOrganization = new ResolveOrganizationInvitationUseCase($this->organizationInvitations, $this->f->memberships, $this->f->findPersonByEmail());
         $resolveParticipant = $this->f->resolve();
 
         $this->register = new RegisterWithEmailUseCase(
@@ -223,6 +223,24 @@ final class InvitationAutoEnrollmentFlowTest extends TestCase
         $this->assertTrue($this->isMember($person));
     }
 
+    public function test_google_address_outside_the_owner_search_still_registers_in_the_organization(): void
+    {
+        // A returning Google user: the first sign-in stored first@ as the
+        // notification address; Google now reports another verified address,
+        // which is not stored anywhere FindPersonByEmailUseCase looks (null).
+        $this->google->registerValidToken('first-token', 'google-sub-3', 'first@example.com', null, null, true);
+        $first = $this->signInWithGoogle->execute(new AuthenticateWithGoogleCommand('first-token'));
+        $invitation = $this->organizationInvitation('googleuser@example.com');
+        $this->google->registerValidToken('second-token', 'google-sub-3', 'googleuser@example.com', null, null, true);
+        $this->assertNull($this->f->findPersonByEmail()->execute('googleuser@example.com'), 'precondition: no owner is found');
+
+        $second = $this->signInWithGoogle->execute(new AuthenticateWithGoogleCommand('second-token'));
+
+        $this->assertSame($first->personId, $second->personId);
+        $this->assertTrue($this->isMember(PersonId::fromString($second->personId)), 'null is not a reason to refuse');
+        $this->assertFalse($this->organizationInvitations->findById($invitation->id())->isPending());
+    }
+
     public function test_google_with_an_unverified_address_registers_nothing(): void
     {
         $this->f->invitation('googleuser@example.com');
@@ -332,7 +350,7 @@ final class InvitationAutoEnrollmentFlowTest extends TestCase
         $this->assertSame(['id', 'organization_id', 'organization_name', 'status'], array_keys($shown));
         $this->assertSame(['Theatre Co', 'PENDING'], [$shown['organization_name'], $shown['status']]);
 
-        (new ResolveOrganizationInvitationUseCase($this->organizationInvitations, $this->f->memberships))->execute($person->id(), self::EMAIL);
+        (new ResolveOrganizationInvitationUseCase($this->organizationInvitations, $this->f->memberships, $this->f->findPersonByEmail()))->execute($person->id(), self::EMAIL);
         $this->assertSame('REGISTERED', $screen->execute($person->wordPressUserId(), $invitation->id()->toString())['status']);
 
         $other = $this->f->person('other@example.com');

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace StageArt\Tests\Application\OrganizationInvitation;
 
+use DateTimeImmutable;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 use StageArt\Application\Membership\MembershipAlreadyExistsException;
@@ -26,9 +27,12 @@ use StageArt\Application\OrganizationInvitation\ResendOrganizationInvitationUseC
 use StageArt\Application\OrganizationInvitation\ResolveOrganizationInvitationUseCase;
 use StageArt\Application\Person\FindPersonByEmailUseCase;
 use StageArt\Domain\Membership\Membership;
+use StageArt\Domain\Notification\NotificationEmail;
 use StageArt\Domain\Organization\Organization;
 use StageArt\Domain\Organization\OrganizationId;
 use StageArt\Domain\Organization\OrganizationName;
+use StageArt\Domain\OrganizationInvitation\OrganizationInvitation;
+use StageArt\Domain\OrganizationInvitation\OrganizationInvitationId;
 use StageArt\Domain\Person\Person;
 use StageArt\Domain\Role\RoleKey;
 use StageArt\Domain\UserAccount\EmailCredential;
@@ -50,6 +54,7 @@ final class OrganizationInvitationUseCaseTest extends TestCase
     private InMemoryOrganizationInvitationRepository $invitations;
     private InMemoryEmailCredentialRepository $emailCredentials;
     private InMemoryUserAccountRepository $userAccounts;
+    private InMemoryNotificationEmailRepository $notificationEmails;
     private FakeOrganizationInvitationMailer $mailer;
     private OrganizationAuthorizationService $authorization;
 
@@ -71,10 +76,11 @@ final class OrganizationInvitationUseCaseTest extends TestCase
         $this->mailer = new FakeOrganizationInvitationMailer();
         $this->authorization = new OrganizationAuthorizationService($this->people, $this->memberships);
 
+        $this->notificationEmails = new InMemoryNotificationEmailRepository();
         $findPersonByEmail = new FindPersonByEmailUseCase(
             $this->emailCredentials,
             $this->userAccounts,
-            new InMemoryNotificationEmailRepository(),
+            $this->notificationEmails,
             $this->people
         );
 
@@ -94,7 +100,7 @@ final class OrganizationInvitationUseCaseTest extends TestCase
             $this->mailer
         );
         $this->getInvitationByToken = new GetOrganizationInvitationByTokenUseCase($this->invitations, $this->organizations);
-        $this->resolveInvitation = new ResolveOrganizationInvitationUseCase($this->invitations, $this->memberships);
+        $this->resolveInvitation = new ResolveOrganizationInvitationUseCase($this->invitations, $this->memberships, $findPersonByEmail);
         $this->listInvitations = new ListOrganizationInvitationsUseCase($this->invitations, $this->organizations, $this->authorization);
         $this->cancelInvitation = new CancelOrganizationInvitationUseCase($this->invitations, $this->organizations, $this->authorization);
     }
@@ -323,8 +329,7 @@ final class OrganizationInvitationUseCaseTest extends TestCase
             '新規招待',
             'newcomer@example.com'
         ));
-        $newPerson = Person::create(10);
-        $this->people->save($newPerson);
+        $newPerson = $this->givenRegisteredPerson(10, 'newcomer@example.com'); // the invitee has verified the invited address
 
         $this->resolveInvitation->execute($newPerson->id(), 'newcomer@example.com');
 
@@ -344,8 +349,7 @@ final class OrganizationInvitationUseCaseTest extends TestCase
             'newcomer@example.com',
             '初回公演から参加予定'
         ));
-        $newPerson = Person::create(10);
-        $this->people->save($newPerson);
+        $newPerson = $this->givenRegisteredPerson(10, 'newcomer@example.com'); // the invitee has verified the invited address
 
         $this->resolveInvitation->execute($newPerson->id(), 'newcomer@example.com');
 
@@ -362,8 +366,7 @@ final class OrganizationInvitationUseCaseTest extends TestCase
             '新規招待',
             'newcomer@example.com'
         ));
-        $newPerson = Person::create(10);
-        $this->people->save($newPerson);
+        $newPerson = $this->givenRegisteredPerson(10, 'newcomer@example.com'); // the invitee has verified the invited address
 
         $this->resolveInvitation->execute($newPerson->id(), 'newcomer@example.com');
 
@@ -380,6 +383,150 @@ final class OrganizationInvitationUseCaseTest extends TestCase
         $this->resolveInvitation->execute($newPerson->id(), 'nobody-invited-this@example.com');
 
         $this->assertCount(0, $this->memberships->findByPersonId($newPerson->id()));
+    }
+
+    /** Creates a PENDING invitation to $email and returns its id. */
+    private function givenPendingInvitation(Organization $organization, string $email): OrganizationInvitationId
+    {
+        $created = $this->createInvitation->execute(new CreateOrganizationInvitationCommand(
+            $organization->id()->toString(),
+            1,
+            '新規招待',
+            $email
+        ));
+
+        return OrganizationInvitationId::fromString($created->invitation->id);
+    }
+
+    private function assertNothingRegistered(Organization $organization, Person $person, OrganizationInvitationId $invitationId): void
+    {
+        $this->assertNull($this->memberships->findByOrganizationAndPerson($organization->id(), $person->id()), 'no Membership is created');
+        $this->assertTrue($this->invitations->findById($invitationId)->isPending(), 'the invitation stays unconsumed');
+    }
+
+    public function test_resolve_when_the_address_owner_is_the_given_person_creates_the_membership_and_consumes_the_invitation(): void
+    {
+        $organization = $this->givenOrganizationWithOwner(1);
+        $invitationId = $this->givenPendingInvitation($organization, 'newcomer@example.com');
+        $owner = $this->givenRegisteredPerson(10, 'newcomer@example.com');
+
+        $this->resolveInvitation->execute($owner->id(), 'newcomer@example.com');
+
+        $membership = $this->memberships->findByOrganizationAndPerson($organization->id(), $owner->id());
+        $this->assertNotNull($membership);
+        $this->assertTrue($membership->isActive());
+        $this->assertFalse($this->invitations->findById($invitationId)->isPending());
+    }
+
+    public function test_resolve_for_a_person_who_is_not_the_address_owner_registers_nothing(): void
+    {
+        $organization = $this->givenOrganizationWithOwner(1);
+        $invitationId = $this->givenPendingInvitation($organization, 'newcomer@example.com');
+        $this->givenRegisteredPerson(10, 'newcomer@example.com');
+        $someoneElse = $this->givenRegisteredPerson(11, 'someone-else@example.com');
+
+        $this->resolveInvitation->execute($someoneElse->id(), 'newcomer@example.com');
+
+        $this->assertNothingRegistered($organization, $someoneElse, $invitationId);
+    }
+
+    public function test_resolve_for_an_address_of_several_persons_registers_nothing(): void
+    {
+        $organization = $this->givenOrganizationWithOwner(1);
+        $invitationId = $this->givenPendingInvitation($organization, 'newcomer@example.com');
+        $credentialOwner = $this->givenRegisteredPerson(10, 'newcomer@example.com');
+        $notificationOwner = Person::create(11);
+        $this->people->save($notificationOwner);
+        $this->notificationEmails->save(NotificationEmail::create($notificationOwner->id(), 'newcomer@example.com', true, NotificationEmail::SOURCE_USER));
+
+        $this->resolveInvitation->execute($credentialOwner->id(), 'newcomer@example.com');
+        $this->resolveInvitation->execute($notificationOwner->id(), 'newcomer@example.com');
+
+        $this->assertNothingRegistered($organization, $credentialOwner, $invitationId);
+        $this->assertNothingRegistered($organization, $notificationOwner, $invitationId);
+    }
+
+    public function test_resolve_when_no_owner_is_found_for_a_google_verified_address_creates_the_membership(): void
+    {
+        $organization = $this->givenOrganizationWithOwner(1);
+        $invitationId = $this->givenPendingInvitation($organization, 'google-address@example.com');
+        // Signed in with Google (google-address@ verified by Google), but the
+        // Person already has a login address of their own, so the Google
+        // address was never stored as a NotificationEmail: the address exists
+        // only on the Google sign-in side and FindPersonByEmailUseCase finds
+        // no owner (null) - which does not mean it is nobody's address.
+        $googleUser = $this->givenRegisteredPerson(10, 'password-login@example.com');
+
+        $this->resolveInvitation->execute($googleUser->id(), 'google-address@example.com');
+
+        $membership = $this->memberships->findByOrganizationAndPerson($organization->id(), $googleUser->id());
+        $this->assertNotNull($membership);
+        $this->assertTrue($membership->isActive());
+        $this->assertFalse($this->invitations->findById($invitationId)->isPending());
+    }
+
+    public function test_resolve_when_the_credential_and_the_notification_address_are_the_same_person_creates_the_membership(): void
+    {
+        $organization = $this->givenOrganizationWithOwner(1);
+        $invitationId = $this->givenPendingInvitation($organization, 'newcomer@example.com');
+        $owner = $this->givenRegisteredPerson(10, 'newcomer@example.com');
+        $this->notificationEmails->save(NotificationEmail::create($owner->id(), 'newcomer@example.com', true, NotificationEmail::SOURCE_USER));
+
+        $this->resolveInvitation->execute($owner->id(), 'newcomer@example.com');
+
+        $this->assertNotNull($this->memberships->findByOrganizationAndPerson($organization->id(), $owner->id()));
+        $this->assertFalse($this->invitations->findById($invitationId)->isPending());
+    }
+
+    public function test_resolve_for_the_owner_skips_a_cancelled_invitation(): void
+    {
+        $organization = $this->givenOrganizationWithOwner(1);
+        $invitationId = $this->givenPendingInvitation($organization, 'newcomer@example.com');
+        $this->cancelInvitation->execute(new CancelOrganizationInvitationCommand($invitationId->toString(), 1));
+        $owner = $this->givenRegisteredPerson(10, 'newcomer@example.com');
+
+        $this->resolveInvitation->execute($owner->id(), 'newcomer@example.com');
+
+        $this->assertNull($this->memberships->findByOrganizationAndPerson($organization->id(), $owner->id()));
+        $this->assertSame('CANCELLED', $this->invitations->findById($invitationId)->status()->toString());
+    }
+
+    public function test_resolve_for_the_owner_twice_uses_the_invitation_only_once(): void
+    {
+        $organization = $this->givenOrganizationWithOwner(1);
+        $invitationId = $this->givenPendingInvitation($organization, 'newcomer@example.com');
+        $owner = $this->givenRegisteredPerson(10, 'newcomer@example.com');
+
+        $this->resolveInvitation->execute($owner->id(), 'newcomer@example.com');
+        $consumedAt = $this->invitations->findById($invitationId)->consumedAt();
+        $this->resolveInvitation->execute($owner->id(), 'newcomer@example.com');
+
+        $this->assertCount(1, $this->memberships->findByPersonId($owner->id()));
+        $this->assertNotNull($consumedAt);
+        $this->assertEquals($consumedAt, $this->invitations->findById($invitationId)->consumedAt());
+    }
+
+    public function test_resolve_for_the_owner_skips_an_expired_invitation(): void
+    {
+        $organization = $this->givenOrganizationWithOwner(1);
+        $inviter = Person::create(2);
+        $this->people->save($inviter);
+        $expired = OrganizationInvitation::create(
+            $organization->id(),
+            'newcomer@example.com',
+            '期限切れ招待',
+            $inviter->id(),
+            null,
+            hash('sha256', 'expired-token'),
+            new DateTimeImmutable('-1 day')
+        );
+        $this->invitations->save($expired);
+        $owner = $this->givenRegisteredPerson(10, 'newcomer@example.com');
+
+        $this->resolveInvitation->execute($owner->id(), 'newcomer@example.com');
+
+        $this->assertNull($this->memberships->findByOrganizationAndPerson($organization->id(), $owner->id()));
+        $this->assertTrue($this->invitations->findById($expired->id())->isPending());
     }
 
     public function test_list_invitations_returns_every_invitation_for_the_organization(): void
