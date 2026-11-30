@@ -140,7 +140,7 @@ Generation Batch
 - 新しいProductionが公開されたとき、そのProductionを最新公演としてOrganization Public Siteを更新する。
 - Organization Public Siteの公開内容に影響しないProduction内部変更では、Organization Public Siteを更新しない。
 - 公開成果物の生成に失敗しても、既存の正常な公開版を破壊してはならない。
-- 公開サイトはStageArt CoreをSource of Truthとし、Organization / ProductionのBusiness Dataを公開サイト側で二重管理しない。
+- 公開サイトはStageArt ApplicationをSource of Truthとし、Organization / ProductionのBusiness Dataを公開サイト側で二重管理しない。
 
 ---
 
