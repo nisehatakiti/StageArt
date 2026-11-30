@@ -1,17 +1,31 @@
-# WordPress Plugin Module Boundary (Phase 3)
+# StageArt Module Package Boundary (Phase 3)
 
-Status: Confirmed - this document is the concrete answer to "can the
-Rehearsal and Accounting Modules be extracted into their own WordPress
-Plugins". It is not a plan to actually perform that split; StageArt
-ships as one Plugin today and continues to. What changed this phase is
-that the boundary between "StageArt Core Plugin" and each Module's own
-Plugin now exists in real code
+Status: Confirmed - this document records the implemented package-level
+separation between StageArt Core and its Rehearsal / Accounting Domain
+Modules. It does **not** define WordPress Plugin products or independent
+Module deployments. StageArt is an independent Application; its Core and
+Domain Modules are internal parts of that Application and are composed
+by one StageArt runtime.
+
+**Current implementation boundary:** the PHP backend inspected for this
+phase is still hosted through the WordPress integration under `plugin/`.
+Its REST registration, persistence (`$wpdb` / `dbDelta()`), lifecycle
+hooks and some notification delivery use WordPress APIs. This is a
+current implementation fact, not the target architecture. The target is
+to move the Application's API, persistence, authentication and worker
+runtime behind StageArt-owned interfaces/adapters so StageArt runs
+without WordPress. WordPress may remain an optional external integration.
+
+The word **Core** in this document means StageArt's internal Core
+bounded context (`Identity`, `Organization`, `Production`, etc.). It does
+not refer to the separate StageArtCore WordPress plugin project. That
+project is outside this repository and is not a StageArt runtime module.
+
+The package boundary implemented in Phase 3 is real code
 (`RehearsalModuleBootstrap`/`RehearsalInstaller`/`RehearsalModuleDescriptor`,
 `AccountingModuleBootstrap`/`AccountingInstaller`/`AccountingModuleDescriptor`),
-not only in `docs/architecture/CoreModuleArchitecture.md`'s prose. §10
-originally evaluated Accounting's boundary as "structurally feasible,
-not built" - it has since been built, in the same session, following
-exactly the concrete steps §10 laid out.
+not only prose. Accounting's boundary, initially evaluated as
+"structurally feasible, not built", was implemented in the same phase.
 
 ---
 
@@ -72,15 +86,16 @@ Accounting needs it), `MembershipContract`, `AuthorizationContract`,
 `NotificationContract`. `OrganizationContextContract` is defined but
 still has zero callers anywhere, Rehearsal included.
 
-**C. WordPress-dependent**: REST registration (`register_rest_route`
-via each Controller's `register_routes()`, called from
-`add_action('rest_api_init', ...)`), DB access (`$wpdb`, `dbDelta()`),
-the Plugin Activation hook (`register_activation_hook` →
-`SchemaUpgrader::maybeUpgrade()` → `Installer::install()` →
-`RehearsalInstaller::install()`), and `plugins_loaded` (→
-`Plugin::boot()`). None of this is Rehearsal-specific machinery; it is
-the same WordPress integration surface every table/route in the
-project uses.
+**C. Current WordPress-hosted integration (migration boundary)**: REST
+registration (`register_rest_route` via each Controller's
+`register_routes()`, called from `add_action('rest_api_init', ...)`), DB
+access (`$wpdb`, `dbDelta()`), the Plugin Activation hook
+(`register_activation_hook` → `SchemaUpgrader::maybeUpgrade()` →
+`Installer::install()` → `RehearsalInstaller::install()`), and
+`plugins_loaded` (→ `Plugin::boot()`). These are current outer-layer
+implementation details, not Rehearsal Domain/Application requirements.
+They must be replaced or isolated behind StageArt-owned runtime
+interfaces when the independent Application runtime is completed.
 
 ---
 
@@ -183,13 +198,11 @@ or a Core-internal type. `Presentation\Plugin::boot()` today builds the
 concrete `WordPress*Repository` instances and the `Core*Adapter`
 Contract implementations, then hands them to this constructor - but
 nothing about `RehearsalModuleBootstrap`'s own shape assumes that
-caller. A future, genuinely separate StageArt Rehearsal Plugin's own
-activation entry point could construct and call it identically, passing
-its own Repository implementations (still satisfying the same
-interfaces) and whatever Contract Adapters that future world uses
-(`Core*Adapter` today; a `WordPressAdapter` implementing the same
-Contracts against a different host, per §12 of
-`CoreModuleArchitecture.md`, tomorrow).
+caller. A future StageArt-owned Application composition root can construct and
+call it identically, passing Repository implementations and Core
+Contract adapters that satisfy these interfaces. The composition root
+must not require WordPress; the current `Presentation\Plugin::boot()`
+is only the legacy/current WordPress-hosted composition mechanism.
 
 `restControllers(): array` is the only public method - 7 Controllers,
 each with the existing `register_routes()` convention, registered
@@ -214,7 +227,7 @@ one.
 
 ---
 
-# 5. Activation / Migration Boundary
+# 5. Runtime Composition / Migration Boundary
 
 `RehearsalInstaller::install($wpdb, $charsetCollate)`
 (`plugin/src/Rehearsal/`) owns the `CREATE TABLE`/`ALTER TABLE`
@@ -232,10 +245,10 @@ The single existing version-gate
 (`SchemaUpgrader::maybeUpgrade()`/`CURRENT_VERSION`) is unchanged -
 this phase did not introduce per-Module schema versions (real design
 work with no other caller yet, deliberately out of scope). The
-conceptual future flow this makes possible:
+target independent-Application flow:
 
 ```text
-Plugin Activation
+StageArt Application Bootstrap
        │
 Core presence/version check  (ModuleDescriptor::requiredCoreVersion())
        │
@@ -246,12 +259,13 @@ Rehearsal Migration           RehearsalInstaller::install()
 REST/API registration         RehearsalModuleBootstrap::restControllers()
 ```
 
-Only the last two steps are exercised by real code today (inside
-`Installer::install()` and `Plugin::boot()` respectively) - the first
-two are named in `ModuleDescriptor` but not yet enforced by any runtime
-check, since there is only one Core version to check against right now.
-Declaring the shape now is what lets that check be added later without
-every Module's own metadata changing shape again.
+The Module installers and Controller construction are exercised by
+real code today, but are invoked from the current WordPress-hosted
+`Installer::install()` / `Plugin::boot()` path. The target StageArt
+Bootstrap, standalone migration runner, and runtime Contract checks
+remain migration work. `ModuleDescriptor` currently declares required
+Core version / Contracts but does not itself provide a standalone
+runtime or enforce those checks.
 
 **Verified live, not just unit-tested** (`plugin/tests/` never exercises
 `Installer.php` at all, since it uses in-memory Repositories): the
@@ -308,9 +322,11 @@ not a migration of data.
 was triggered against the real ConoHa dev environment after this
 phase's refactor, and `$wp_rest_server->get_routes()` was inspected
 directly - all 22 routes above are present, unchanged, with the same
-regex patterns as before. Future physical split: these routes stay
-exactly as-is; only which Plugin's `rest_api_init` hook registers them
-changes.
+regex patterns as before. Standalone runtime migration: preserve these route paths and methods
+where the API contract remains unchanged, but replace WordPress
+`rest_api_init` registration with StageArt-owned API routing. The
+current REST controllers may be adapted or wrapped; this document does
+not claim that route registration is already framework-independent.
 
 ---
 
@@ -350,7 +366,7 @@ this test's scoping choice.
 
 ---
 
-# 9. Plugin Boundary / Bootstrap Isolation Tests
+# 9. Module Bootstrap Isolation Tests
 
 `tests/Rehearsal/RehearsalModuleBootstrapIsolationTest.php` (new):
 constructs `RehearsalModuleBootstrap` using hand-written Fakes for
@@ -511,9 +527,9 @@ code is added this phase.
 `CoreOnlyBootstrapTest` (§9) proves Core's own Contract Adapters
 function correctly with an empty `ModuleRegistry` and no
 `RehearsalModuleBootstrap` ever constructed. This is the practical,
-testable form of "if only the StageArt Core Plugin were installed,
-Core itself would still work" - without attempting an actual physical
-Plugin split, which remains explicitly out of this phase's scope.
+testable form of "the internal StageArt Core can be composed without
+any Domain Module". It is a package-composition test, not a separately
+installable Core product or a physical Plugin split.
 
 ---
 
