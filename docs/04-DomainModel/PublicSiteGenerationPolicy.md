@@ -10,9 +10,9 @@ Version : 1.1
 
 StageArtから劇団の公開ホームページを生成・公開する方式を定義する。
 
-StageArtのManagement Coreと、一般観客が閲覧する公開サイトは同一アプリケーションとして直接結合させず、公開サイトを生成物として独立させる。
+StageArtのStageArt Management Applicationと、一般観客が閲覧する公開サイトは同一アプリケーションとして直接結合させず、公開サイトを生成物として独立させる。
 
-この分離により、StageArt Coreの機能追加・改修・障害・仕様変更が、既に公開済みの劇団ホームページの表示や構造へ直接影響することを防ぐ。
+この分離により、StageArt Applicationの機能追加・改修・障害・仕様変更が、既に公開済みの劇団ホームページの表示や構造へ直接影響することを防ぐ。
 
 ---
 
@@ -21,7 +21,7 @@ StageArtのManagement Coreと、一般観客が閲覧する公開サイトは同
 基本構造は以下とする。
 
 ```text
-StageArt Core
+StageArt Application
     │
     │ Organization / Production / Public Page Business Data
     ▼
@@ -43,9 +43,9 @@ Organization Public Site
     └─ Ticket / Reservation entry points
 ```
 
-StageArt Coreは公開サイトのSource of Truthである。
+StageArt Applicationは公開サイトのSource of Truthである。
 
-公開サイトはCoreのデータを直接参照して毎回画面を生成する方式を基本とせず、Coreから生成された公開用成果物を独立して配置・公開する。
+公開サイトはStageArt Applicationのデータを直接参照して毎回画面を生成する方式を基本とせず、StageArt Applicationから生成された公開用成果物を独立して配置・公開する。
 
 ---
 
@@ -61,31 +61,31 @@ Production Public Pageは、そのOrganization Public Site内またはOrganizati
 
 # Generation Independence
 
-公開サイト生成後は、StageArt Coreの実装変更によって既存公開サイトのHTML/CSS/構造が自動的に変更されてはならない。
+公開サイト生成後は、StageArt Applicationの実装変更によって既存公開サイトのHTML/CSS/構造が自動的に変更されてはならない。
 
-Core側で以下のような変更が行われても、既に公開済みのサイトは最後に生成・公開した状態を維持できる構造を基本とする。
+StageArt Application側で以下のような変更が行われても、既に公開済みのサイトは最後に生成・公開した状態を維持できる構造を基本とする。
 
 - Domain Modelの変更
 - REST APIの変更
 - Management UIの変更
-- CoreのFrontend変更
+- StageArt ApplicationのFrontend変更
 - Plugin内部実装の変更
 - StageArtのバージョンアップ
 
-公開サイトを更新する場合は、Coreから明示的に再Generate / Publishする。
+公開サイトを更新する場合は、StageArt Applicationから明示的に再Generate / Publishする。
 
 ---
 
 # Source of Truth
 
-公開サイトの情報源はStageArt Coreに一本化する。
+公開サイトの情報源はStageArt Applicationに一本化する。
 
 公開サイト専用にProductionやOrganizationのBusiness Factを二重管理しない。
 
 基本Flow：
 
 ```text
-StageArt CoreでBusiness Dataを更新
+StageArt ApplicationでBusiness Dataを更新
         ↓
 公開内容を確認
         ↓
@@ -155,7 +155,7 @@ FAILEDとなった場合でも、既存の正常な公開版を削除・上書�
 
 # Background Worker
 
-Generation Requestの処理はCRONによる定期実行Workerを基本とする。
+Generation Requestの処理は、System Cronから定期的に起動されるStageArt CLI Background Workerを基本とする。
 
 Background Workerは未処理のGeneration Requestを取得し、公開サイトの生成・検証・公開切替を行う。
 
@@ -168,7 +168,7 @@ PENDING Request取得
    ↓
 PROCESSINGへ変更
    ↓
-現在のCore Business Dataから生成
+現在のStageArt Business Dataから生成
    ↓
 生成物検証
    ↓
@@ -242,7 +242,7 @@ Public Site
    │
    └─ Ticket / Reservation entry point
              ↓
-       StageArt Core
+       StageArt Application
              ↓
        Reservation / Ticket processing
 ```
@@ -253,9 +253,9 @@ Public Site
 
 # Failure Isolation
 
-公開サイトはStageArt Coreの通常画面を直接レンダリングする構造に依存しない。
+公開サイトはStageArt Applicationの通常画面を直接レンダリングする構造に依存しない。
 
-これにより、Core側の一時的な障害や更新によって、既に公開済みの劇団ホームページ全体が同時に利用不能になるリスクを低減する。
+これにより、StageArt Application側の一時的な障害や更新によって、既に公開済みの劇団ホームページ全体が同時に利用不能になるリスクを低減する。
 
 ただし、Ticket / Reservation等のリアルタイム業務機能はCoreとの接続を必要とするため、公開サイトのコンテンツ表示と業務処理の可用性を同一視しない。
 
@@ -293,8 +293,8 @@ V1では、以下を優先する。
 2. Production Public Pageの生成
 3. 公演情報・劇団情報の公開
 4. Ticket / ReservationへのStageArt内導線
-5. Core変更から公開サイトを分離するGenerate / Publish構造
-6. 公開タイミングに応じたGeneration Requestの自動登録
+5. StageArt Application変更から公開サイトを分離するGenerate / Publish構造
+6. 公開設定・公開対象情報の変更に応じたGeneration Requestの自動登録
 7. Background Workerによる非同期生成
 8. 生成失敗時に既存公開版を維持するAtomic Publish
 
@@ -304,12 +304,13 @@ V1では、以下を優先する。
 
 # Business Rules
 
-- StageArt CoreをOrganization / Productionの公開情報におけるSource of Truthとする。
-- 劇団ホームページはStageArt Coreから生成・公開する。
-- 公開サイトはCoreのManagement UIをそのまま一般公開する方式としない。
-- 生成済み公開サイトはCoreの実装変更から独立して維持できるものとする。
+- StageArt ApplicationをOrganization / Productionの公開情報におけるSource of Truthとする。
+- 劇団ホームページはStageArt Applicationから生成・公開する。
+- 公開サイトはStageArt ApplicationのManagement UIをそのまま一般公開する方式としない。
+- 生成済み公開サイトはStageArt Applicationの実装変更から独立して維持できるものとする。
 - 公開サイトを更新する場合は明示的なGenerate / Publish、または公開対象情報変更によるGeneration Requestを起点とする。
-- Publicity Statusの公開開始等の公開条件変化に応じてGeneration Requestを自動登録できる。
+- 管理者による公開設定・公開対象情報の変更に応じてGeneration Requestを自動登録できる。
+- 公開日時の到来だけを理由にGeneration Requestを登録したり、ページを再生成したりしない。
 - 同一Organizationの未処理Generation Requestは必要に応じて集約し、不要な重複生成を避ける。
 - Generation Requestは非同期処理としてBackground Workerが実行する。System CronはWorkerの起動だけを担当する。
 - 同一Requestを複数Workerが同時処理しないよう排他制御する。
@@ -318,21 +319,21 @@ V1では、以下を優先する。
 - PRIVATEまたはPublic Visibility OFFのProductionを公開サイトへ表示しない。
 - StageArt自身がTicket / Reservation基盤を担い、外部チケットサービス連携をV1の前提としない。
 - 公開サイトのコンテンツ表示とTicket / Reservation処理を分離する。
-- Core障害時にも、既に生成済みの公開コンテンツは可能な限り独立して閲覧できる構造とする。
+- StageArt Application障害時にも、既に生成済みの公開コンテンツは可能な限り独立して閲覧できる構造とする。
 - System CronからCLI Workerを起動する。Application側はSystem Cron / WP-Cronの具体的な実行方式に依存しない。
 
 ---
 
 # Design Principle
 
-> StageArt Coreで作り、公開サイトは独立して公開する。
+> StageArt Applicationで作り、公開サイトは独立して公開する。
 
 > 公開サイトの生成要求はキューに積み、System Cronが起動するBackground Workerで処理し、成功した版だけを公開する。
 >
 > 情報公開日時の到来による表示切替にはCRONを使用しない。
 
-StageArtのCoreは劇団運営の正本であり、公開サイトはCoreの現在の実装そのものではなく、Coreから生成された公開成果物として扱う。
+StageArtのStageArt Applicationは劇団運営の正本であり、公開サイトはStageArt Applicationの現在の実装そのものではなく、StageArt Applicationから生成された公開成果物として扱う。
 
-公開サイトの生成処理はCoreの通常リクエストと分離し、Generation Queue / Background Workerを介して非同期に実行する。
+公開サイトの生成処理はStageArt Applicationの通常リクエストと分離し、Generation Queue / Background Workerを介して非同期に実行する。
 
 新しい公開版が正常に生成・検証できるまでは現在の公開版を維持することで、StageArtの進化と劇団の公開サイトの安定性を両立する。
