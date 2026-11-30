@@ -1,13 +1,15 @@
-import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { type Href, Redirect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, TouchableOpacity } from 'react-native';
 
 import { appOnlyRoute } from '@/components/app-only-route';
 import { useAuth } from '@/auth/AuthContext';
+import { clearEmailHandoff, peekEmailHandoff } from '@/auth/loginEmailHandoff';
 import { AuthLayout } from '@/components/auth/AuthLayout';
 import { authStyles } from '@/components/auth/authStyles';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedTextInput } from '@/components/themed-text-input';
+import { safeReturnTo, withReturnTo } from '@/utils/returnTo';
 
 /**
  * Email+Password new StageArt Account registration (Backend Phase 2's
@@ -40,13 +42,25 @@ import { ThemedTextInput } from '@/components/themed-text-input';
 function RegisterScreen() {
   const { registerWithEmail, status } = useAuth();
   const router = useRouter();
-  const params = useLocalSearchParams<{ token?: string }>();
+  const params = useLocalSearchParams<{ token?: string; return_to?: string }>();
   const hasTokenInUrl = params.token !== undefined;
+  // R14-B §10: the login screen's return_to (「新規登録へ」) travels on to
+  // registration-pending and back to login; only an in-app path is kept.
+  const returnTo = safeReturnTo(params.return_to);
 
-  const [email, setEmail] = useState('');
+  // Pre-filled with the address the login screen handed over (「新規登録へ」,
+  // memory only - auth/loginEmailHandoff.ts); empty otherwise. Still
+  // editable. Never taken from an invitation (R14-B: registration has
+  // nothing to do with invitations).
+  const [email, setEmail] = useState(() => peekEmailHandoff('register') ?? '');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  // Read once: a later visit to the registration screen starts empty again.
+  useEffect(() => {
+    clearEmailHandoff('register');
+  }, []);
 
   async function handleSubmit() {
     setSubmitting(true);
@@ -62,11 +76,11 @@ function RegisterScreen() {
     }
 
     if (!result.emailVerified) {
-      router.replace(`/registration-pending?email=${encodeURIComponent(trimmedEmail)}`);
+      router.replace(withReturnTo(`/registration-pending?email=${encodeURIComponent(trimmedEmail)}`, returnTo) as Href);
       return;
     }
 
-    router.replace(result.hasName ? '/home' : '/set-name');
+    router.replace((result.hasName ? (returnTo ?? '/home') : withReturnTo('/set-name', returnTo)) as Href);
   }
 
   // Only whether a token is present is looked at - its value is never used.
