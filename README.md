@@ -1,6 +1,6 @@
 # StageArt
 
-舞台芸術団体向け統合運営プラットフォーム（WordPress Plugin）
+舞台芸術団体向け独立型統合運営アプリケーション
 
 ---
 
@@ -59,8 +59,8 @@ StageArtの設計・実装は、以下の原則に従う。
 | 8 | Single Source of Truth | 同じ情報を複数箇所で管理しない |
 | 9 | Fact and Artifact | 事実と成果物を区別する |
 | 10 | Backward Compatibility | 既存データを破壊しない |
-| 11 | Plugin First | WordPress Pluginとして実装する |
-| 12 | Framework Independent | Domain層はWordPressに依存させない |
+| 11 | Standalone Application First | WordPressを必須としない独立アプリケーションとして実装する |
+| 12 | Optional Platform Integration | WordPress等の外部Platform連携はAdapterとして分離する |
 | 13 | Incremental Development | 小さく作って改善する |
 | 14 | Blueprint First | 実装より先にBlueprintを更新する |
 | 15 | Theatre First | 「創作活動への集中」を最優先する |
@@ -736,7 +736,7 @@ StageArt/
 │   ├── 03-BusinessFlow.md
 │   ├── 04-DomainModel/
 │   └── 05-ERDiagram/
-├── plugin/                     # WordPress Plugin本体
+├── plugin/                     # 現行Backend実装（WordPress依存部分を含み、独立Applicationへの移行対象）
 │   ├── stageart.php
 │   ├── uninstall.php
 │   ├── composer.json
