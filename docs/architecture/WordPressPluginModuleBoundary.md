@@ -29,7 +29,7 @@ not only prose. Accounting's boundary, initially evaluated as
 
 ---
 
-# 1. Investigation: what actually exists (re-read from current `main`, not assumed)
+# 1. Investigation: what actually exists (implementation branch inspected for this phase)
 
 Phase 1/2 established `StageArt\Core\Contract\*` / `StageArt\Core\Adapter\*`
 as real, tested classes under `plugin/src/Core/`. This phase re-read the
