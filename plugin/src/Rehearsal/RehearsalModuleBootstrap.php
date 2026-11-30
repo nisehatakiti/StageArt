@@ -72,8 +72,8 @@ use StageArt\Presentation\Rest\TimetableVersionRestController;
  * REST Controller registration - consolidated into one independent
  * unit. This is the concrete answer to "can Rehearsal's registration be
  * pulled out of Plugin.php's own boot sequence and called from
- * somewhere else instead (a future separate StageArt Rehearsal Plugin's
- * own entry point)": every constructor argument below is either a Core
+ * somewhere else instead (StageArt's own standalone runtime composition
+ * root after migration)": every constructor argument below is either a Core
  * Contract (`StageArt\Core\Contract\*`) or one of Rehearsal's own
  * Repository *interfaces* - never a concrete `Infrastructure\WordPress\*`
  * class, never `ProductionRepositoryInterface`/
@@ -87,8 +87,10 @@ use StageArt\Presentation\Rest\TimetableVersionRestController;
  * Core Contract Adapters and Rehearsal's own
  * `Infrastructure\WordPress\Persistence\*` repositories, then hands
  * them here) - but nothing about this class's own shape assumes that;
- * a future separate Plugin's activation entry point could construct and
- * call it identically.
+ * StageArt's own standalone runtime composition root
+ * (docs/architecture/CoreModuleArchitecture.md §12) could construct and
+ * call it identically. Rehearsal stays an internal Domain Module of the
+ * StageArt application, not a separately distributed plugin.
  *
  * `GetProductionPrintViewUseCase`/`ListProductionTimetableItemsUseCase`
  * are included here (not just the `Rehearsal`/`RehearsalAttendance`/

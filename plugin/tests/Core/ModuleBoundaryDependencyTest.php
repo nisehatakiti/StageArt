@@ -16,11 +16,14 @@ use PHPUnit\Framework\TestCase;
  * mentioning another Module's class name in prose does not trip these.
  *
  * If any of these ever fail, it means a change introduced a dependency
- * that would break if Rehearsal/Accounting were physically split into
- * separate WordPress Plugins - exactly what
- * `docs/architecture/WordPressPluginModuleBoundary.md` is trying to
- * keep true going forward, not just at the moment this test was
- * written.
+ * that crosses the internal Module boundary of the StageArt application
+ * (sibling Module internals, or Core reaching into a Module's Domain) -
+ * exactly what `docs/architecture/WordPressPluginModuleBoundary.md`
+ * (historical filename; now the Module Package Boundary document) is
+ * trying to keep true going forward, not just at the moment this test
+ * was written. The boundary exists for StageArt's own maintainability
+ * and migration to its standalone runtime, not for splitting Modules
+ * into separate plugins.
  */
 final class ModuleBoundaryDependencyTest extends TestCase
 {
