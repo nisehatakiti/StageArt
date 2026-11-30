@@ -234,6 +234,10 @@ Database Backup、File Backup、Replication等のInfrastructure運用処理は�
 
 既存のApplication Port（`RehearsalReminderSchedulerInterface`）は、移行時に再利用可能性を評価する。具体的なWordPress Adapterを残したまま独立稼働できるとみなしてはならない。
 
+`WordPressNotificationDispatcher`はAdapterの例外をログへ記録するが、配信Retry Queueは持たない。`SendRehearsalReminderUseCase`はReminder送信済み状態を保存してからDispatcherを呼び出すため、現状は重複送信を抑止する一方、配信失敗後に自動再試行されず通知が欠落する可能性がある。移行時は受信者ごとのDelivery Record、結果確定、Idempotency、Retryを設計する。
+
+Public Site GenerationのGeneration Queue / Workerは設計書上の目標であり、`CurrentStateAudit.md` の調査時点では実装されていない。今回のJob Queue共通基盤を利用する将来対象として扱い、既存実装として数えない。
+
 ---
 
 # 12. Migration Policy
