@@ -27,16 +27,22 @@ Production作成
     ↓
 内部情報・管理領域を準備
     ↓
-Information Public = 未公開
+Publicity Status = PRIVATE
     ↓
-公開日時を予約
+管理者が公開予約を設定
     ↓
-指定日時にBackground Job / CRON等が実行
+Publicity Status = PUBLIC + 公開日時を保持
     ↓
-Public Visibility = ON
+Public Pageを必要に応じて生成・更新
     ↓
-Public Pageを生成・公開
+各Requestで現在日時と公開日時を比較
+    ↓
+公開日時到達後に対象情報を表示
 ```
+
+公開日時の到来だけを理由にBackground Jobで状態を切り替えたり、
+Public Pageを再生成したりしない。公開可否はDomainの公開設定と
+Request時点の現在日時から判定する。
 
 情報公開前のProductionについて、一般向けPublic Pageを生成・公開してはならない。
 
@@ -64,13 +70,13 @@ Content Readiness
 
 # 3. Public Release Scheduling
 
-情報公開は、利用者が指定時刻に手動でボタンを押すことを前提としない。
+情報公開は、利用者が指定時刻に手動で操作することを前提としない。
 
-公演基本情報に表示される`情報公開：未公開`等の状態から公開日時を設定し、指定時刻にBackground Job / CRON等で公開処理を行う。
+公演基本情報から公開日時を設定し、Publicity Statusと公開日時をBusiness Dataとして保持する。公開日時到来時の表示可否は、Public PageへのRequest時点で現在日時と公開日時を比較して判定する。
 
-例えば`2026-10-01 00:00`を指定した場合、利用者が午前0時に操作する必要はない。
+例えば`2026-10-01 00:00`を指定した場合、利用者が午前0時に操作する必要はない。午前0時以降のRequestでは対象情報を公開する。
 
-公開前であれば、公開日時の変更または公開予約の取消を可能とする。
+この表示切替のためにScheduler / CRON Jobを登録しない。公開日時の変更・公開予約の取消は、公開前であれば管理権限に応じて可能とする。
 
 ---
 
