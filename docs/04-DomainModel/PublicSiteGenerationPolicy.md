@@ -12,7 +12,7 @@ StageArtから劇団の公開ホームページを生成・公開する方式を
 
 非同期Jobの共通実行方式は、`docs/10-Architecture/SchedulerAndBackgroundJobPolicy.md` に従う。
 
-StageArtのStageArt Management Applicationと、一般観客が閲覧する公開サイトは同一アプリケーションとして直接結合させず、公開サイトを生成物として独立させる。
+StageArt Applicationと、一般観客が閲覧する公開サイトは同一アプリケーションとして直接結合させず、公開サイトを生成物として独立させる。
 
 この分離により、StageArt Applicationの機能追加・改修・障害・仕様変更が、既に公開済みの劇団ホームページの表示や構造へ直接影響することを防ぐ。
 
