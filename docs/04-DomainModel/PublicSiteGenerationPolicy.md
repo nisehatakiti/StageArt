@@ -235,7 +235,7 @@ StageArtはチケット販売・予約基盤そのものを担う。
 
 公開サイトは、StageArtで管理されるTicket / Reservationの販売・予約導線を提供する。
 
-ただし、公開サイトのコンテンツ表示部分と、販売・予約処理のCore機能は分離する。
+ただし、公開サイトのコンテンツ表示部分と、StageArt Applicationの販売・予約業務機能は分離する。
 
 ```text
 Public Site
@@ -257,7 +257,7 @@ Public Site
 
 これにより、StageArt Application側の一時的な障害や更新によって、既に公開済みの劇団ホームページ全体が同時に利用不能になるリスクを低減する。
 
-ただし、Ticket / Reservation等のリアルタイム業務機能はCoreとの接続を必要とするため、公開サイトのコンテンツ表示と業務処理の可用性を同一視しない。
+ただし、Ticket / Reservation等のリアルタイム業務機能はStageArt Applicationとの接続を必要とするため、公開サイトのコンテンツ表示と業務処理の可用性を同一視しない。
 
 ---
 
