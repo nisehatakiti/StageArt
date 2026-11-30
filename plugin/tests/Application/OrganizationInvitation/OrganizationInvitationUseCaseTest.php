@@ -446,20 +446,23 @@ final class OrganizationInvitationUseCaseTest extends TestCase
         $this->assertNothingRegistered($organization, $notificationOwner, $invitationId);
     }
 
-    public function test_resolve_for_an_address_with_no_verified_owner_registers_nothing(): void
+    public function test_resolve_when_no_owner_is_found_for_a_google_verified_address_creates_the_membership(): void
     {
         $organization = $this->givenOrganizationWithOwner(1);
-        $invitationId = $this->givenPendingInvitation($organization, 'newcomer@example.com');
-        // a Person whose login address is the invited one, but not verified yet
-        $unverified = Person::create(10);
-        $this->people->save($unverified);
-        $account = UserAccount::create($unverified->id());
-        $this->userAccounts->save($account);
-        $this->emailCredentials->save(EmailCredential::create($account->id(), 'newcomer@example.com', password_hash('irrelevant', PASSWORD_DEFAULT)));
+        $invitationId = $this->givenPendingInvitation($organization, 'google-address@example.com');
+        // Signed in with Google (google-address@ verified by Google), but the
+        // Person already has a login address of their own, so the Google
+        // address was never stored as a NotificationEmail: the address exists
+        // only on the Google sign-in side and FindPersonByEmailUseCase finds
+        // no owner (null) - which does not mean it is nobody's address.
+        $googleUser = $this->givenRegisteredPerson(10, 'password-login@example.com');
 
-        $this->resolveInvitation->execute($unverified->id(), 'newcomer@example.com');
+        $this->resolveInvitation->execute($googleUser->id(), 'google-address@example.com');
 
-        $this->assertNothingRegistered($organization, $unverified, $invitationId);
+        $membership = $this->memberships->findByOrganizationAndPerson($organization->id(), $googleUser->id());
+        $this->assertNotNull($membership);
+        $this->assertTrue($membership->isActive());
+        $this->assertFalse($this->invitations->findById($invitationId)->isPending());
     }
 
     public function test_resolve_when_the_credential_and_the_notification_address_are_the_same_person_creates_the_membership(): void

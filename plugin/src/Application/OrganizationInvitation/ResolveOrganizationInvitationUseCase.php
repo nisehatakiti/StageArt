@@ -30,11 +30,13 @@ use Throwable;
  * runs inside of, and never allowed to stop other outstanding
  * invitations for the same email from resolving.
  *
- * Owner check (the same idea as ResolveParticipantInvitationUseCase): the
- * address must be a verified address of `$personId` alone, as
- * FindPersonByEmailUseCase decides it. Nothing is registered - no
- * Membership, and the invitation stays unconsumed - when the address has
- * no verified owner, belongs to another Person, or to several Persons.
+ * Owner check (the same rule as ResolveParticipantInvitationUseCase): the
+ * caller passes an address verified for `$personId`. Nothing is
+ * registered - no Membership, and the invitation stays unconsumed - when
+ * FindPersonByEmailUseCase finds that address to be a verified address of
+ * ANOTHER Person, or of several. No owner found (null) does not prove
+ * the address is nobody's - a Google-verified address may exist only on
+ * the Google sign-in side, outside that search - so null is resolved.
  */
 final class ResolveOrganizationInvitationUseCase
 {
@@ -60,7 +62,7 @@ final class ResolveOrganizationInvitationUseCase
             return;
         }
 
-        if ($owner === null || $owner->id !== $personId->toString()) {
+        if ($owner !== null && $owner->id !== $personId->toString()) {
             return;
         }
 
