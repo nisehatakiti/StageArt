@@ -1,7 +1,7 @@
 # StageArt Module Package Boundary (Phase 3)
 
 Status: Confirmed - this document records the implemented package-level
-separation between StageArt Core and its Rehearsal / Accounting Domain
+separation between the Core Module and the Rehearsal / Accounting Domain
 Modules. It does **not** define WordPress Plugin products or independent
 Module deployments. StageArt is an independent Application; its Core and
 Domain Modules are internal parts of that Application and are composed
@@ -15,11 +15,6 @@ current implementation fact, not the target architecture. The target is
 to move the Application's API, persistence, authentication and worker
 runtime behind StageArt-owned interfaces/adapters so StageArt runs
 without WordPress. WordPress may remain an optional external integration.
-
-The word **Core** in this document means StageArt's internal Core
-bounded context (`Identity`, `Organization`, `Production`, etc.). It does
-not refer to the separate StageArtCore WordPress plugin project. That
-project is outside this repository and is not a StageArt runtime module.
 
 The package boundary implemented in Phase 3 is real code
 (`RehearsalModuleBootstrap`/`RehearsalInstaller`/`RehearsalModuleDescriptor`,
@@ -527,7 +522,7 @@ code is added this phase.
 `CoreOnlyBootstrapTest` (§9) proves Core's own Contract Adapters
 function correctly with an empty `ModuleRegistry` and no
 `RehearsalModuleBootstrap` ever constructed. This is the practical,
-testable form of "the internal StageArt Core can be composed without
+testable form of "the Core Module can be composed without
 any Domain Module". It is a package-composition test, not a separately
 installable Core product or a physical Plugin split.
 
