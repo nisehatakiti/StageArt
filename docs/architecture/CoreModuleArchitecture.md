@@ -1,4 +1,4 @@
-# StageArt Core and Domain Module Architecture
+# Core Module and Domain Module Architecture
 
 Status: Confirmed - Phase 3. Implements `03-ModularArchitecture.md`'s
 policy concretely, in code: the Rehearsal Module and (as far as
@@ -8,7 +8,7 @@ Repository implementations, or Domain Entities directly. This document
 records what actually exists (files, classes, tables, routes, tests),
 not just the intended policy.
 
-**Terminology and system boundary:** “StageArt Core” here means the internal Core bounded context of the StageArt Application. It is not the separate StageArtCore WordPress plugin project. Rehearsal and Accounting are internal Domain Modules in one StageArt Application, not separately installable WordPress plugins. StageArt itself is intended to own its API, database, authentication, Web/mobile clients and Background Worker. WordPress is optional external integration, not a required runtime.
+Rehearsal and Accounting are internal Domain Modules of the StageArt Application. StageArt owns its API, database, authentication, Web/mobile clients and Background Worker; WordPress is optional external integration, not a required runtime.
 
 Phase 3 pushed the same boundary one level further: from "a Module
 depends on Core through Contracts" to “a Module's own wiring is consolidated enough that the StageArt
@@ -25,14 +25,14 @@ overall summary; that one is the Phase 3 deep-dive.
 Phase 1 built the Contract layer and a Capability-based Authorization
 boundary but left most call sites still calling Core's concrete
 services directly. Phase 2's job was to make the dependency chain
-**業務Module → Core Contract → Core Adapter → StageArt Core** real in
+**業務Module → Core Contract → Core Adapter → Core Module** real in
 code, not just in this document.
 
 ---
 
 # 1. Purpose
 
-`03-ModularArchitecture.md` established the policy: StageArt Core stays
+`03-ModularArchitecture.md` established the policy: Core Module stays
 a generic platform; Ticket/Rehearsal/Accounting become independently
 extractable Domain Modules. Phase 1 introduced the Contracts. Phase 2
 made them the actual dependency boundary for the Rehearsal Module (in
@@ -46,7 +46,7 @@ logic with **zero** real Core Repository involved.
 # 2. Dependency Diagram
 
 ```text
-                 StageArt Core
+                 Core Module
         (Identity, Organization, Production,
          Membership, Authorization, Notification)
                        │
@@ -71,7 +71,7 @@ logic with **zero** real Core Repository involved.
            CoreOrganizationContextAdapter
            CoreNotificationAdapter
                     │
-            StageArt Core's own
+            Core Module's own
         Application/Domain/Infrastructure
               (current implementation)
 
@@ -94,7 +94,7 @@ are migration targets for the independent StageArt runtime.
 
 ---
 
-# 3. StageArt Core's responsibility
+# 3. Core Module's responsibility
 
 Unchanged from `03-ModularArchitecture.md` §3: Identity/Person,
 Organization, Production Context, Membership (Organization Membership +
@@ -388,13 +388,13 @@ unchanged from Phase 1:
 # 12. Standalone Application Runtime Boundary
 
 The Core Contracts are an **internal Domain Module boundary**:
-Rehearsal and Accounting depend on stable StageArt Core interfaces rather
+Rehearsal and Accounting depend on stable Core Module interfaces rather
 than Core's concrete Repositories or Domain Entities. They do not define
 a WordPress Plugin extension point and do not imply that Modules are
 separately deployable.
 
 Current runtime facts:
-- The concrete `Core*Adapter` classes wrap StageArt Core Application /
+- The concrete `Core*Adapter` classes wrap Core Module Application /
   Domain services inside the current WordPress-hosted backend.
 - Repository implementations under `Infrastructure\\WordPress\\Persistence`
   use WordPress database facilities.
@@ -556,7 +556,7 @@ what `Rehearsal.md`/`Ticket.md`/`Accounting.md` now each do):
 
 # 17. Final Policy
 
-> StageArt Core provides Identity, Organization, Production Context,
+> Core Module provides Identity, Organization, Production Context,
 > Membership, a generic Capability-based Authorization mechanism
 > (Production-Scope and, as of Phase 3, Organization-Scope), and
 > Notification dispatch - never a Module-named authorization method.
