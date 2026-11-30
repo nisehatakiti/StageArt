@@ -27,7 +27,7 @@ StageArt Core
     ▼
 Generation Request / Queue
     │
-    │ CRON Worker
+    │ Background Worker
     ▼
 Generate / Validate
     │
@@ -91,7 +91,7 @@ StageArt CoreでBusiness Dataを更新
         ↓
 Generation Requestを登録
         ↓
-CRON Workerが生成
+Background Workerが生成
         ↓
 Generate / Validate
         ↓
@@ -117,7 +117,7 @@ Atomic Publish
 5. Ticket / Performance / Venue等の公開対象情報が変更されたとき
 6. 管理者が明示的に再Generateを要求したとき
 
-公開対象情報が変更された場合、変更処理そのものの中で公開サイトを同期生成することを必須としない。変更に応じてGeneration Requestを登録し、後続のCRON Workerが処理できる構造を基本とする。
+公開対象情報が変更された場合、変更処理そのものの中で公開サイトを同期生成することを必須としない。変更に応じてGeneration Requestを登録し、後続のBackground Workerが処理できる構造を基本とする。
 
 同一Organizationについて未処理のGeneration Requestが既に存在する場合は、不要な重複Jobを作成せず、既存Requestを再利用または集約できる構造とする。
 
@@ -149,20 +149,20 @@ FAILED
 
 FAILEDとなった場合でも、既存の正常な公開版を削除・上書きしてはならない。
 
-リトライ可能な失敗については、CRON Workerによる再試行または管理者による再Generateを許容する。
+リトライ可能な失敗については、Background Workerによる再試行または管理者による再Generateを許容する。
 
 ---
 
-# CRON Worker
+# Background Worker
 
 Generation Requestの処理はCRONによる定期実行Workerを基本とする。
 
-CRON Workerは未処理のGeneration Requestを取得し、公開サイトの生成・検証・公開切替を行う。
+Background Workerは未処理のGeneration Requestを取得し、公開サイトの生成・検証・公開切替を行う。
 
 基本的な実行順序は以下とする。
 
 ```text
-CRON起動
+System CronによるWorker起動
    ↓
 PENDING Request取得
    ↓
@@ -176,9 +176,9 @@ PROCESSINGへ変更
 失敗 → FAILED
 ```
 
-CRONの具体的な実行間隔はInfrastructure設計で定義する。
+System Cronの実行間隔はInfrastructure設計で定義する。System CronはStageArt CLI Workerを起動するだけとする。
 
-StageArtのApplication Logicは、CRONそのものの実行環境に過度に依存してはならない。将来、WordPress CronからConoHa等のSystem Cronへ変更してもGeneration QueueおよびApplication側の設計を維持できる構造とする。
+StageArtは独立したApplicationとして稼働し、WP-Cronを利用しない。Generation QueueおよびApplication Logicは、System Cronの実行環境やWordPressの起動方式に依存しない。
 
 同一Requestを複数Workerが同時処理して二重公開することを防止するため、処理開始時の排他制御を行う。
 
@@ -279,9 +279,9 @@ Generation Requestの再試行によって新しい公開版が正常に生成�
 
 公開サイトの配置先、独自ドメイン、DNS、CDN等の具体的なInfrastructureは別途決定する。
 
-CRONの実行基盤についても、WordPress CronまたはSystem Cron等の具体的な選択はInfrastructure設計で定義する。
+定期実行はSystem Cron等からStageArt CLI Workerを起動する。WP-CronはStageArtの実行基盤の選択肢に含めない。
 
-本Policyでは、公開サイトがStageArt Coreから独立した生成物として扱われ、非同期のGeneration RequestをCRON Workerが処理できることを確定する。
+本Policyでは、公開サイトがStageArt Applicationから独立した生成物として扱われ、非同期のGeneration RequestをBackground Workerが処理できることを定義する。
 
 ---
 
@@ -295,7 +295,7 @@ V1では、以下を優先する。
 4. Ticket / ReservationへのStageArt内導線
 5. Core変更から公開サイトを分離するGenerate / Publish構造
 6. 公開タイミングに応じたGeneration Requestの自動登録
-7. CRON Workerによる非同期生成
+7. Background Workerによる非同期生成
 8. 生成失敗時に既存公開版を維持するAtomic Publish
 
 高度なCMS機能、公開サイトの自由なテーマ編集、外部販売サービス連携等はV1の必須条件としない。
@@ -311,7 +311,7 @@ V1では、以下を優先する。
 - 公開サイトを更新する場合は明示的なGenerate / Publish、または公開対象情報変更によるGeneration Requestを起点とする。
 - Publicity Statusの公開開始等の公開条件変化に応じてGeneration Requestを自動登録できる。
 - 同一Organizationの未処理Generation Requestは必要に応じて集約し、不要な重複生成を避ける。
-- Generation Requestは非同期処理としてCRON Workerが実行する。
+- Generation Requestは非同期処理としてBackground Workerが実行する。System CronはWorkerの起動だけを担当する。
 - 同一Requestを複数Workerが同時処理しないよう排他制御する。
 - 新しい公開版の生成・検証が完了するまで現在の公開版を変更しない。
 - 新しい公開版の生成に失敗した場合、既存の正常な公開版を破壊しない。
@@ -319,7 +319,7 @@ V1では、以下を優先する。
 - StageArt自身がTicket / Reservation基盤を担い、外部チケットサービス連携をV1の前提としない。
 - 公開サイトのコンテンツ表示とTicket / Reservation処理を分離する。
 - Core障害時にも、既に生成済みの公開コンテンツは可能な限り独立して閲覧できる構造とする。
-- CRONの具体的な実行基盤はInfrastructure設計で決定し、Application側は実行基盤に依存しない。
+- System CronからCLI Workerを起動する。Application側はSystem Cron / WP-Cronの具体的な実行方式に依存しない。
 
 ---
 
@@ -327,10 +327,12 @@ V1では、以下を優先する。
 
 > StageArt Coreで作り、公開サイトは独立して公開する。
 
-> 公開開始はキューに積み、生成はCRONで行い、成功した版だけを公開する。
+> 公開サイトの生成要求はキューに積み、System Cronが起動するBackground Workerで処理し、成功した版だけを公開する。
+>
+> 情報公開日時の到来による表示切替にはCRONを使用しない。
 
 StageArtのCoreは劇団運営の正本であり、公開サイトはCoreの現在の実装そのものではなく、Coreから生成された公開成果物として扱う。
 
-公開サイトの生成処理はCoreの通常リクエストと分離し、Generation Queue / CRON Workerを介して非同期に実行する。
+公開サイトの生成処理はCoreの通常リクエストと分離し、Generation Queue / Background Workerを介して非同期に実行する。
 
 新しい公開版が正常に生成・検証できるまでは現在の公開版を維持することで、StageArtの進化と劇団の公開サイトの安定性を両立する。
