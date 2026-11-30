@@ -3,7 +3,7 @@
 # 03 - Invitation and Enrollment Policy（団体・公演の招待と登録の方針）
 
 Version : 1.1
-Status : 【確定】方針（2026-11-27、プロダクトオーナーの決定）。実装：`feature/invitation-simplify`（未コミット、2026-11-27）
+Status : 【確定】方針（2026-11-27、プロダクトオーナーの決定）。実装：`feature/user-account-identity` に統合済み（PR #12、2026-11-30 マージ、`4294ca9`）。Dev・本番には未反映
 
 ---
 
@@ -148,8 +148,9 @@ Status : 【確定】方針（2026-11-27、プロダクトオーナーの決定�
 
 # 5. 実装の状態
 
-- 実装：`feature/invitation-simplify`（`44f01f3` から、未コミット。2026-11-27）。DBのスキーマの変更はない（監査ログの種類 `INVITATION_ENROLLED` はコードの定数だけ。列は VARCHAR(40)）。
-- Dev・本番への反映はしていない。
+- 実装：`feature/invitation-simplify`（2026-11-27）で実装し、PR #12 として 2026-11-30 に `feature/user-account-identity` へマージした（マージコミット `4294ca9`）。DBのスキーマの変更はない（監査ログの種類 `INVITATION_ENROLLED` はコードの定数だけ。列は VARCHAR(40)）。
+- 団体の招待の自動登録で、メールアドレスの所有者の照合が漏れていた（渡された人物とアドレスの所有者が違っても Membership を作り得た）。公演と同じく `FindPersonByEmailUseCase` で照合するよう修正した（`fix/organization-invitation-email-owner-check`、2026-11-30）。アドレスの確認済みの所有者がその人物だけの場合に限って登録し、所有者がいない・ほかの人物・複数の人物の場合は登録しない（招待は未使用のまま残る）。
+- Dev・本番への反映はしていない（2026-11-30 時点）。
 - Dev の以前のテスト用の招待データ（承諾待ち・辞退済みなど）の整理は、調査と承認の後に行う（未実施）。
 
 ---

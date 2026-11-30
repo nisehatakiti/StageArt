@@ -75,7 +75,7 @@ final class InvitationAutoEnrollmentFlowTest extends TestCase
         $this->authMailer = new FakeAuthMailer();
         $this->google = new FakeGoogleIdTokenVerifier();
         $tokens = new InMemoryEmailVerificationTokenRepository();
-        $resolveOrganization = new ResolveOrganizationInvitationUseCase($this->organizationInvitations, $this->f->memberships);
+        $resolveOrganization = new ResolveOrganizationInvitationUseCase($this->organizationInvitations, $this->f->memberships, $this->f->findPersonByEmail());
         $resolveParticipant = $this->f->resolve();
 
         $this->register = new RegisterWithEmailUseCase(
@@ -332,7 +332,7 @@ final class InvitationAutoEnrollmentFlowTest extends TestCase
         $this->assertSame(['id', 'organization_id', 'organization_name', 'status'], array_keys($shown));
         $this->assertSame(['Theatre Co', 'PENDING'], [$shown['organization_name'], $shown['status']]);
 
-        (new ResolveOrganizationInvitationUseCase($this->organizationInvitations, $this->f->memberships))->execute($person->id(), self::EMAIL);
+        (new ResolveOrganizationInvitationUseCase($this->organizationInvitations, $this->f->memberships, $this->f->findPersonByEmail()))->execute($person->id(), self::EMAIL);
         $this->assertSame('REGISTERED', $screen->execute($person->wordPressUserId(), $invitation->id()->toString())['status']);
 
         $other = $this->f->person('other@example.com');

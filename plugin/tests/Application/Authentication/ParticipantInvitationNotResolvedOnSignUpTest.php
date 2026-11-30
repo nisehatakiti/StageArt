@@ -15,6 +15,7 @@ use StageArt\Application\Authentication\VerifyEmailCommand;
 use StageArt\Application\Authentication\VerifyEmailUseCase;
 use StageArt\Application\Notification\NotificationEmailSeeder;
 use StageArt\Application\OrganizationInvitation\ResolveOrganizationInvitationUseCase;
+use StageArt\Application\Person\FindPersonByEmailUseCase;
 use StageArt\Domain\Organization\Organization;
 use StageArt\Domain\Organization\OrganizationName;
 use StageArt\Domain\OrganizationInvitation\OrganizationInvitation;
@@ -82,7 +83,12 @@ final class ParticipantInvitationNotResolvedOnSignUpTest extends TestCase
         $this->googleVerifier = new FakeGoogleIdTokenVerifier();
         $userAccounts = new InMemoryUserAccountRepository();
         $verificationTokens = new InMemoryEmailVerificationTokenRepository();
-        $resolveOrganization = new ResolveOrganizationInvitationUseCase($this->organizationInvitations, $this->memberships);
+        $notificationEmails = new InMemoryNotificationEmailRepository();
+        $resolveOrganization = new ResolveOrganizationInvitationUseCase(
+            $this->organizationInvitations,
+            $this->memberships,
+            new FindPersonByEmailUseCase($this->emailCredentials, $userAccounts, $notificationEmails, $this->people)
+        );
 
         $this->register = new RegisterWithEmailUseCase(
             $this->emailCredentials,
@@ -107,7 +113,7 @@ final class ParticipantInvitationNotResolvedOnSignUpTest extends TestCase
             new FakeAccessTokenIssuer(),
             new FakeWordPressUserProvisioner(),
             new InMemoryTransactionManager(),
-            new NotificationEmailSeeder(new InMemoryNotificationEmailRepository(), $userAccounts, $this->emailCredentials),
+            new NotificationEmailSeeder($notificationEmails, $userAccounts, $this->emailCredentials),
             $resolveOrganization
         );
 
