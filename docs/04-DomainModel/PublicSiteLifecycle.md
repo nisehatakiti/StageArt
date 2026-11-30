@@ -105,7 +105,7 @@ Production Public Site Generation Request
         +
 Organization Public Site Generation Request
         ↓
-CRON Worker
+Background Worker（System CronからCLI起動）
         ↓
 Generate / Validate
         ↓
