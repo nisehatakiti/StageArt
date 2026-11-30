@@ -554,9 +554,9 @@ installable Core product or a physical Plugin split.
    callers (§10).
 3. **No per-Module schema version exists** - `RehearsalInstaller` and
    `AccountingInstaller` are both still gated by Core's one shared
-   `SchemaUpgrader::CURRENT_VERSION`. A genuinely separate Plugin would
-   need its own version-gated activation/upgrade path; this phase only
-   split *where* the SQL lives, not the versioning mechanism around it.
+   `SchemaUpgrader::CURRENT_VERSION`. The independent StageArt runtime
+   needs its own version-gated migration runner; this phase only split
+   *where* the SQL lives, not the versioning mechanism around it.
 4. ~~Accounting Bootstrap/Descriptor/Installer are designed but not
    built~~ - **closed**: built in the same session immediately after
    this document's §10 first evaluated them as feasible (see §10's
