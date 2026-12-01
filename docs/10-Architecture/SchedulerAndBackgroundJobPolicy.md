@@ -184,12 +184,13 @@ Jobの登録・取消がStageArtのDatabase内で完結する場合、業務デ�
 Public Site Generation Requestは、公開サイトの生成・更新を行う非同期Jobとして扱う。
 
 - 管理者によるGenerate要求、または公開対象情報の変更を起点に登録する。
+- 公開日時の変更と公演中止は、管理者の確認（YES / NO）で省略できない必須の登録契機とする（`docs/04-DomainModel/PublicSiteGenerationPolicy.md`「Generation Trigger」）。
 - Workerが生成・検証し、成功した版だけをAtomic Publishする。
-- 失敗時は既存の正常な公開版を維持する。
+- 失敗時は既存の正常な公開版を維持する。公開日時の変更・中止に伴う生成の失敗・遅延については、反映状況の管理（世代の識別、古い生成結果による上書きの防止、管理者による把握、再試行と運用者への通知）を設計要件とし、変更前の版が動作しうることを現行方式の設計上の制約とする（同Policy「Scheduled Release」）。
 - 同一Organizationの未処理Requestは集約できる。
 - Generation Requestの実行はBackground Workerが担当する。
 
-ただし、情報公開日時の到来による表示・非表示の切替は、Public PageのRequest時点で現在日時と公開日時を比較して判断する。公開日時到来を検知するためだけのJobやページ再生成は必須としない。
+ただし、情報公開日時の到来による表示・非表示の切替は、公開サイト側の生成済みPHPが、Public PageへのRequestごとに現在日時（UTC）と埋め込まれた公開日時（UTC）を比較して判断する。判定のためにStageArt Applicationへ問い合わせない。公開日時到来を検知するJobや、公開日時到来時のページ再生成は行わない。
 
 ## 8.4 Future Scheduled Delivery
 
@@ -207,7 +208,7 @@ Public Site Generation Requestは、公開サイトの生成・更新を行う�
 - APIアクセス時に判定できるToken / Invitation等の有効期限
 - Request時点で算出できる集計・一覧・状態表示
 
-公開日時・有効期限はDomainのBusiness Dataとして保持し、必要なRequest時点で判定する。
+公開日時・有効期限はDomainのBusiness Dataとして保持し、必要なRequest時点で判定する。Public Pageの公開日時は生成時に公開サイトの成果物へ埋め込み、公開サイト側で判定する（§8.3）。
 
 なお、期限切れデータの物理削除等、データ保守が必要な場合はRetention Jobの対象とする。
 

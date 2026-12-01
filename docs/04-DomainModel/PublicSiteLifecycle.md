@@ -92,11 +92,22 @@ Organization Public Siteについては、その変更がOrganization Public Sit
 
 NO / あとでの場合、現在公開中のProduction Public Siteを維持する。
 
+ただし、公開日時の変更と公演中止（Production LifecycleのCANCELLED）は、この確認の対象としない。これらの変更では、Production Public Site（および、そのProductionを掲載しているOrganization Public Site）のGeneration Requestを必ず登録し、管理者の選択で省略できない（`PublicSiteGenerationPolicy.md`「Generation Trigger」「Scheduled Release」）。
+
+- 公開日時の変更：変更後の公開日時を埋め込んで再生成する。
+- 公演中止：中止情報を表示し、中止前の公開予定・公演情報が有効な情報として残らないように再生成する。
+
 ---
 
 # Initial Production Publication
 
 新しいProductionを情報公開したタイミングでは、Production Public Siteを生成するとともに、Organization Public Siteに新しいProductionを最新公演として反映するため、Organization Public Siteも更新対象とする。
+
+公開日時を指定した予約公開では、公開予約を設定した時点（Publicity StatusがPUBLICになった時点）で両方のGeneration Requestを登録し、公開日時を埋め込んで事前生成する。公開日時の到来時に再生成は行わない。
+
+- Production Public Siteは、公開日時より前は対象情報を表示しない。
+- Organization Public Siteは、公開日時より前はそのProductionを最新公演として表示せず、それまでの最新公演の表示を維持する。公開日時の到来後に、生成済みPHPの判定によってそのProductionを最新公演として表示する。
+- Organization Public Siteから、公開日時より前にそのProductionの情報が見えてはならない。
 
 ```text
 Productionが情報公開
