@@ -38,11 +38,13 @@ use StageArt\Tests\Support\InMemoryTransactionManager;
  * are real (in-memory) implementations, since those are Rehearsal
  * Module's *own* repositories, not Core's.
  *
- * If this test passes, a future StageArt Core Adapter swap (e.g. a
- * WordPress-hosted Adapter implementing these same Contracts against a
- * different host's Identity/Production/Membership model - see
- * docs/architecture/CoreModuleArchitecture.md §12) would not require
- * touching this UseCase at all.
+ * If this test passes, replacing what sits behind these Contracts - the
+ * Core Adapters and the currently WordPress-hosted outer runtime, when
+ * StageArt moves to its own standalone runtime (see
+ * docs/architecture/CoreModuleArchitecture.md §12) - would not require
+ * touching this UseCase at all. It proves the Module-to-Core code
+ * boundary only, not that the whole backend already runs without
+ * WordPress.
  */
 final class RehearsalModuleContractIsolationTest extends TestCase
 {

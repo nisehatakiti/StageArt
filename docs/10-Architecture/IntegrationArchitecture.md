@@ -72,7 +72,7 @@ StageArt Integrationは、
 - External Systemとの同期状態とStageArtのBusiness Factを区別する。
 - Integrationの成功 / 失敗をMonitoringできるようにする。
 - SecretやCredentialをDomain / Clientへ公開しない。
-- External Serviceを変更してもStageArt Core Business Logicへの影響を最小化する。
+- External Serviceを変更してもStageArtの業務ロジック（Business Logic）への影響を最小化する。
 - External Serviceの障害によってCore Business Factを不必要に失敗させない。
 - External ServiceのStateをStageArt Business Stateと同一視しない。
 - External IdentifierをStageArt Business Identifierと同一視しない。
@@ -114,7 +114,7 @@ Application
 Domain
 
 Integration Boundaryによって、
-StageArt CoreとExternal Systemを分離する。
+StageArtの業務ロジック・DomainとExternal Systemを分離する。
 
 ---
 
@@ -2376,7 +2376,7 @@ System Administrator専用とする。
 # 104. Integration Availability
 
 External ServiceのAvailabilityと、
-StageArt Core Availabilityを
+StageArt本体のAvailabilityを
 分離する。
 
 例えば、
@@ -2593,7 +2593,7 @@ Application Interfaceは、
 
 # 114. Provider Independence
 
-StageArt Core Domainは、
+StageArtのDomainは、
 特定Providerへ
 過度に依存しない。
 
@@ -3227,7 +3227,7 @@ External Service
 というBoundaryを基本とする。
 
 External Serviceは、
-StageArt Core Domainへ直接依存しない。
+StageArtのDomainへ直接依存しない。
 
 External ServiceとのData交換は、
 

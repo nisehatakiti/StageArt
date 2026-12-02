@@ -1451,10 +1451,20 @@ Domain Layerから、
 
 # 59. WordPress Plugin Boundary
 
-StageArtのApplicationは、
-WordPress Pluginとして実装できる。
+StageArtは、
+独自のAPI・DB・認証・Web / モバイルクライアント・Background Workerを所有する
+独立したアプリケーションである。
+WordPressは必須ランタイムではない
+（`SystemBoundary.md`、`docs/architecture/CoreModuleArchitecture.md` §12）。
 
-基本構造：
+ただし、現在のBackend実装（`plugin/`）は
+WordPress Pluginとして動作しており、
+そのWordPress依存部分は独立した実行環境への移行対象である。
+
+本節は、その現在の実装における
+WordPressとの境界を定める。
+
+現在の実装の構造：
 
 WordPress
     ↓

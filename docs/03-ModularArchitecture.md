@@ -3,11 +3,16 @@
 ## 1. Purpose
 
 StageArtは、舞台活動全体を支援する統合プラットフォームとして開発する。
-一方で、将来的には一部の業務機能をStageArt本体から独立して提供し、既存の劇団WebサイトやWordPressサイトでも利用できる製品として販売できるようにする。
 
-このため、StageArtは「すべての機能をCoreへ直接実装する」構造を採用しない。
+StageArtは独立したアプリケーションであり、独自のAPI・DB・認証・Webクライアント・モバイルクライアント・Background Workerを所有する。WordPressは必須ランタイムではなく、現在の実装に残るWordPress依存は将来の移行対象である（`docs/10-Architecture/SystemBoundary.md`、`docs/architecture/CoreModuleArchitecture.md` §12）。
 
-今後の設計では、StageArt固有の基盤機能を **StageArt Core** とし、業務機能は可能な限り独立した **Domain Module** として境界を明確にする。
+Ticket / Rehearsal / AccountingなどのModuleは、StageArtアプリケーション内部の機能単位である。責務を分け、Contractで境界を明確にし、依存関係を制御し、テストと保守を独立して行えるようにするため、StageArtは「すべての機能をCoreへ直接実装する」構造を採用しない。
+
+今後の設計では、StageArt内部の基盤機能を **Core Module** とし、業務機能は可能な限り独立した **Domain Module** として境界を明確にする。
+
+> 用語注記：本文書の旧版では内部基盤を「StageArt Core」と表記していた。これはStageArt内部のCore Module（`plugin/src/Core/` を含む）を指し、別プロジェクトのWordPressプラグインであるStageArtCoreとは無関係である。
+>
+> 過去の構想（現行方針として不採用）：旧版の本節は「一部の業務機能をStageArt本体から独立して提供し、既存の劇団WebサイトやWordPressサイトでも利用できる製品として販売できるようにする」ことを目的に掲げていた。Moduleを独立したWordPressプラグインとして販売・配布する構想は、現行方針として採用しない（§7参照）。
 
 本方針は今後の実装における正式なBluePrintである。
 
@@ -18,7 +23,7 @@ StageArtは、舞台活動全体を支援する統合プラットフォームと
 ```text
 StageArt Platform
 │
-├── StageArt Core
+├── Core Module
 │   ├── Identity / User
 │   ├── Public Profile
 │   ├── Organization
@@ -39,9 +44,9 @@ StageArt Platform
 
 ---
 
-## 3. StageArt Core
+## 3. Core Module
 
-StageArt Coreは、StageArtというプラットフォームそのものを成立させる共通基盤である。
+Core Moduleは、StageArtというプラットフォームそのものを成立させる、StageArtアプリケーション内部の共通基盤である。
 
 ### Coreに含めるもの
 
@@ -121,7 +126,7 @@ Domain Module
         ↓
 Core Interface
         ↑
-StageArt Core Adapter
+Core Adapter
 ```
 
 Coreが個別モジュールの内部実装を直接参照する構造は避ける。
@@ -179,43 +184,34 @@ ProductionContextProvider
 
 Rehearsal Moduleは、必要なProduction情報や参加者情報を、このような契約を通じて取得する。
 
-StageArt本体ではStageArt Core Adapterがこれを実装する。
+StageArtではCore Module側のCore Adapter（`plugin/src/Core/Adapter/Core*Adapter`）がこれを実装する。
 
-将来、別のホストシステムでは別Adapterを実装できる。
+Interfaceを介することで、Rehearsal ModuleはCore Moduleの内部実装（Repository・Entity）にも、現在のWordPress依存の実行環境にも直接依存しない。StageArtの独立した実行環境へ移行する際は、Interfaceの背後にあるCore Adapterや外側のInfrastructureを差し替えればよく、Moduleの業務ロジックは変更しない。
 
 ```text
                  Rehearsal Module
                          │
               Production Context Interface
-                    ┌────┴────┐
-                    │         │
-          StageArt Core     WordPress Adapter
+                         │
+                   Core Adapter
+                         │
+                   Core Module
 ```
+
+旧版の図では、Interfaceの実装先として「StageArt Core」と並べて「WordPress Adapter」を描き、別ホスト（WordPress）向けにModuleを再利用する構想を示していた。これは過去の構想であり、現行方針として採用しない。WordPressとの連携が必要な場合も、それはStageArtの外側にある任意の外部連携（Integration Adapter）として扱う（`docs/10-Architecture/IntegrationArchitecture.md`）。
 
 Ticket / Accountingについても同様の考え方を採用する。
 
 ---
 
-## 7. WordPress Plugin Portability
+## 7. Module境界を維持する目的（旧：WordPress Plugin Portability）
 
-将来的な販売構想として、以下の個別製品化を想定する。
+Module境界を維持する目的は、次の2点である。
 
-- StageArt Ticket Management for WordPress
-- StageArt Rehearsal Management for WordPress
-- StageArt Accounting Management for WordPress
+1. StageArt内部の保守性：Moduleごとに責務を分け、Contractで境界を明確にし、依存関係を制御し、テストと保守をModule単位で独立して行えるようにする。
+2. 独立した実行環境への移行可能性：現在のBackendに残るWordPress依存（Repository実装、REST登録、認証、Schema管理など）を、Domain Moduleの業務ロジックを変えずにStageArt自身の実行環境へ置き換えられるようにする（`docs/architecture/CoreModuleArchitecture.md` §12）。
 
-ただし、現在のStageArtアプリケーションコードを将来そのままPHPのWordPressプラグインへ変換できることを保証するものではない。
-
-WordPress Plugin化では、WordPress固有の以下の実装が必要になる可能性がある。
-
-- PHP
-- WordPress REST API
-- WordPress User / Role連携
-- WordPress Post / Custom Post Type連携
-- WordPress Database / Option / Meta構造
-- WordPress Admin UI
-
-一方、現在から以下を独立させておくことで、将来の再実装・製品化コストを下げる。
+このため、現在から以下を独立させておく。
 
 - Domain Model
 - Business Rule
@@ -225,19 +221,29 @@ WordPress Plugin化では、WordPress固有の以下の実装が必要になる�
 - UX Specification
 - Data Ownership
 
-したがって「将来WordPressへコードをコピーする」ことではなく、「現在から業務モジュールの境界を独立させる」ことを目的とする。
+Module境界・Contractのバージョン管理も、StageArt内部の保守性を目的として扱う。Moduleを独立した製品としてリリースすることを前提としない。
+
+### 過去の構想（現行方針として不採用）
+
+本節は旧版では「WordPress Plugin Portability」と題し、将来的な販売構想として以下の個別製品化を想定していた。
+
+- StageArt Ticket Management for WordPress
+- StageArt Rehearsal Management for WordPress
+- StageArt Accounting Management for WordPress
+
+Moduleを独立したWordPressプラグインとして販売・配布するこの構想は、現行方針として採用しない。同構想を具体化した `docs/architecture/StageArtDeliveryModel.md` も2026-11-30にSupersededとした。
 
 ---
 
 ## 8. Current Implementation Priority
 
-現時点で最も重要なのは、これから実装する **Rehearsal Management** をStageArt Coreへ直接埋め込まないことである。
+現時点で最も重要なのは、これから実装する **Rehearsal Management** をCore Moduleへ直接埋め込まないことである。
 
 今後のRehearsal実装では、最低限以下を明確にする。
 
 1. Rehearsal Moduleが所有するEntity
 2. Rehearsal Moduleが所有するBusiness Rule
-3. StageArt Coreから取得する情報
+3. Core Moduleから取得する情報
 4. Coreとの接続Interface
 5. API境界
 6. Database上のデータ所有責任
@@ -256,10 +262,10 @@ Web β版では実装を過度に抽象化して開発速度を落とす必要�
 
 | Data | Owner |
 |---|---|
-| User | StageArt Core |
-| Organization | StageArt Core |
-| Production / Activity | StageArt Core |
-| Membership | StageArt Core |
+| User | Core Module |
+| Organization | Core Module |
+| Production / Activity | Core Module |
+| Membership | Core Module |
 | Rehearsal | Rehearsal Module |
 | Attendance | Rehearsal Module |
 | Ticket | Ticket Module |
@@ -321,9 +327,10 @@ Web β版では実装を過度に抽象化して開発速度を落とす必要�
 /docs
 ├── architecture
 ├── modules
-├── testing
-└── wordpress-portability
+└── testing
 ```
+
+旧版の概念構造には `/docs/wordpress-portability` を含めていたが、WordPress向けModule製品化の構想（§7）を採用しないため、現行の概念構造からは外した。
 
 ただし、現時点のGitHub構造をこの形へ即時全面リファクタリングすることは必須ではない。
 
@@ -335,12 +342,12 @@ Web β版では実装を過度に抽象化して開発速度を落とす必要�
 
 新機能を実装する前に、以下を確認する。
 
-1. この機能はStageArt Coreか、Domain Moduleか。
-2. 他の製品でも独立して利用される可能性があるか。
+1. この機能はCore Moduleか、Domain Moduleか。
+2. 他のDomain Moduleからも独立して利用・テストできる責務か。
 3. Core固有Entityの内部構造に直接依存していないか。
 4. 必要な依存関係をInterface / API境界として表現できるか。
 5. データのOwnerが明確か。
-6. 将来WordPress等の別ホストへAdapterを作れるか。
+6. WordPress APIなど現在の実行環境固有の実装に、Domain Moduleの業務ロジックが依存していないか（StageArtの独立した実行環境へ移行してもModuleを変えずに済むか）。
 
 特にTicket / Rehearsal / Accountingを実装する際は、このBluePrintを確認すること。
 
@@ -350,8 +357,10 @@ Web β版では実装を過度に抽象化して開発速度を落とす必要�
 
 StageArtは統合プラットフォームとして機能を提供する。
 
-同時に、Ticket / Rehearsal / Accountingは将来的な独立製品化を見据えたDomain Moduleとして設計する。
+同時に、Ticket / Rehearsal / Accountingは、StageArtアプリケーション内部で責務と境界が明確なDomain Moduleとして設計する。
 
 そのため、今後の正式方針を以下とする。
 
-> **StageArt Coreは舞台活動プラットフォームの共通基盤を担い、Ticket・Rehearsal・Accountingは明確なDomain Boundaryを持つ独立可能なモジュールとして設計する。各モジュールはCoreとの契約を通じて連携し、将来的にはWordPress等の別ホスト向けAdapter / Pluginとして再実装・製品化できる構造を維持する。**
+> **Core Moduleは舞台活動プラットフォームの共通基盤を担い、Ticket・Rehearsal・Accountingは明確なDomain Boundaryを持つStageArt内部のモジュールとして設計する。各モジュールはCoreとの契約を通じて連携し、StageArt内部の保守性と、WordPressに依存しない独立した実行環境への移行可能性を維持する。**
+
+旧版の最終方針は「将来的にはWordPress等の別ホスト向けAdapter / Pluginとして再実装・製品化できる構造を維持する」としていたが、WordPress向けの製品化は現行方針として採用しない（§7）。

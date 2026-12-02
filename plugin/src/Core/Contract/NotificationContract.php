@@ -9,7 +9,7 @@ use StageArt\Domain\Person\PersonId;
 /**
  * StageArt Core/Module Architecture: the common Interface a Domain
  * Module would send a notification through, so notification delivery
- * (push/email/in-app read-state - StageArt Core's existing
+ * (push/email/in-app read-state - the Core Module's existing
  * `stageart_notification_read_states`/`stageart_push_preferences`
  * infrastructure) stays a Core-owned concern rather than each Module
  * reimplementing its own delivery mechanism.

@@ -100,7 +100,7 @@ ModuleはProductionを複製しない。
 関係は以下とする。
 
 ```text
-StageArt Core
+Core Module
   └─ Production
         ↓ Production ID / Contract
 Performance & Ticket Module

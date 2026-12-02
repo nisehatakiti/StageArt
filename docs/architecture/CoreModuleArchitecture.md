@@ -10,6 +10,20 @@ not just the intended policy.
 
 Rehearsal and Accounting are internal Domain Modules of the StageArt Application. StageArt owns its API, database, authentication, Web/mobile clients and Background Worker; WordPress is optional external integration, not a required runtime.
 
+> **Terminology note (2026-11-30).** Many code comments under
+> `plugin/src` and `plugin/tests` begin with a label such as
+> "StageArt Core/Module Architecture", "StageArt Core/Module
+> Architecture Phase 2", "... Phase 3", "... Phase 4 §1" or
+> "... Phase 5". These labels are a **historical record of the
+> development phases of StageArt's internal Core Module** (the work this
+> document describes). They are kept as-is and are not being bulk-renamed.
+> "StageArt Core" in those labels, and in older documents, means
+> StageArt's internal **Core Module** (`plugin/src/Core/`). It has **no
+> relation** to StageArtCore, which is a separate WordPress plugin
+> project and not a StageArt dependency or component. In new text, use
+> "Core Module" (and "Core Adapter" for `Core*Adapter`), not "StageArt
+> Core".
+
 Phase 3 pushed the same boundary one level further: from "a Module
 depends on Core through Contracts" to “a Module's own wiring is consolidated enough that the StageArt
 Application composition root can register it without reaching into
