@@ -838,34 +838,49 @@ Background Processへ切り出せる。
 - Report Generation
 - Document Processing
 - Event Handling
+- Scheduled Maintenance
 
 Business OperationのCritical Pathへ、
 Heavy Processingを無条件に含めない。
+
+StageArtは独立したApplicationとしてBackground Processを実行する。
+時刻指定JobはStageArt内のScheduler / Job Queueで管理し、
+System CronはStageArt CLI Workerを起動するだけとする。
+WP-CronやWordPressへのアクセスを実行条件にしない。
+詳細は `SchedulerAndBackgroundJobPolicy.md` を正とする。
 
 ---
 
 # 25. Queue
 
 非同期処理が必要な場合、
-Queueを利用できる。
+StageArtが管理する永続Job Queueを利用する。
 
 基本構造：
 
 Application
 ↓
-Event / Job
+Scheduler / Job登録
 ↓
-Queue
+StageArt Job Queue（Database）
 ↓
-Worker
+CLI Worker
 ↓
 Application Process
 
+Job Queueは、実行予定・状態・Retry情報を保持する。
+System Cronは定期的にCLI Workerを起動する外部トリガーであり、
+Jobの登録・状態・実行結果を管理しない。
+
 Queue Messageには、
 必要なIdentifierとContextを含める。
+秘密情報や、実行時点で再取得すべきBusiness DataをPayloadへ複製しない。
 
 Queue自体を、
 Business Factの正本としない。
+
+Jobの状態遷移、排他制御、Lease、Idempotency、Retryは
+`SchedulerAndBackgroundJobPolicy.md` に従う。
 
 ---
 
@@ -2816,30 +2831,38 @@ Deployment Architectureで定義する。
 
 # 113. Background Worker
 
-必要に応じて、
-BackendにBackground Workerを導入する。
+Backendの非同期・時刻指定処理には、
+StageArt独立のCLI Background Workerを利用する。
 
-例えば、
+基本構造：
 
-Queue
+System Cron
 ↓
-Worker
+StageArt CLI Worker
+↓
+StageArt Job Queue
 ↓
 Application Process
 
-など。
+System CronはWorker起動のみを担当し、
+業務スケジュールやJob状態を管理しない。
+WorkerはHTTP RequestやWordPressの起動に依存せず実行できること。
 
 用途：
 
-- Notification
-- Email
+- Notification / Email Delivery
+- Rehearsal Reminder
+- Data Retention
+- Public Site Generation
 - External Integration
-- Report
-- Document Processing
+- Report / Document Processing
 - Event Handling
 
 Workerは、
 Business Factの正本を保持する場所ではない。
+
+具体的なJob Lifecycle、Retry、Lease、Idempotency、
+運用・移行方針は `SchedulerAndBackgroundJobPolicy.md` に従う。
 
 ---
 

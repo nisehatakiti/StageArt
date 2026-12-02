@@ -34,7 +34,7 @@ V1では、Production Public PageをPHPページとして生成し、生成時�
 
 ページ生成後、情報公開のためにCRONでページ自体を再生成する必要はない。
 
-PHPはサーバーの現在日時を参照し、各情報に設定された公開日時と比較して表示・非表示を判断する。
+PHPはサーバーの現在日時（UTC）を参照し、各情報に設定された公開日時（UTC）と比較して表示・非表示を判断する。
 
 基本判定：
 
@@ -48,13 +48,13 @@ PHPはサーバーの現在日時を参照し、各情報に設定された公�
 非表示 / Coming Soon等
 ```
 
-サーバーの日時・タイムゾーンはOrganization Timezoneを基準とする。
+日時の比較はUTCを基準とする。公開日時はUTCのInstantとしてPHPへ埋め込み、サーバーのローカルTimezoneやPHPの既定Timezoneに依存せずUTC同士で比較する。Organization Timezoneは、管理画面での日時の入力と、観客向けページでの日時の表示に使用し、比較には使用しない。
 
 ---
 
 # Information Publication DateTime
 
-情報公開日時はProduction情報としてStageArt Core側に保持する。
+情報公開日時はProduction情報としてStageArt本体の業務データ側に保持する。
 
 ページ生成時には、公開対象となる各情報の値と公開日時をPHPへ反映する。
 
@@ -82,9 +82,11 @@ Production情報に変更が生じた場合、管理者へ「公演ページを�
 
 管理者がYESを選択した場合、最新のProduction Business Data、公開日時、画像等を元にPublic Pageを再生成する。
 
-NOの場合はPublic Pageを更新せず、StageArt Core側のBusiness Dataのみを変更できる。
+NOの場合はPublic Pageを更新せず、StageArt本体のBusiness Dataのみを変更できる。
 
 Public Pageの再生成は情報公開日時の到来を待たず実行できる。
+
+このYES / NOの選択は、通常の情報変更に適用する。公開日時の変更、公演中止など、`PublicSiteGenerationPolicy.md`「Generation Trigger」で必須と定義された生成トリガーでは、NOを選択して再生成を省略することはできない。
 
 ---
 
@@ -133,9 +135,9 @@ Production Public Pageの公演終了表示はStageArt Production Lifecycleと�
 
 公演終了日は、原則として千秋楽の翌日とする。
 
-公演終了日時をProduction情報として保持し、Public Page生成時にPHPへ埋め込む。
+公演終了日時をProduction情報として保持し、Public Page生成時にPHPへ埋め込む。「千秋楽の翌日」の日付の境界はOrganization Timezoneで解釈し、公演終了日時はUTCのInstantとして埋め込む。
 
-PHPはサーバーの現在日時と公演終了日時を比較する。
+PHPはサーバーの現在日時（UTC）と公演終了日時（UTC）を比較する。
 
 ```text
 現在日時 < 公演終了日時
@@ -187,7 +189,7 @@ Production終了後にOrganization Public Pageの最新Production表示等へ影
 V1のPublic Pageは、以下の分離を基本原則とする。
 
 ```text
-StageArt Core Business Data
+StageArt Business Data
         ↓
 Public Page生成
         ↓
@@ -200,4 +202,4 @@ PHPへ情報 + 公開日時 + 終了日時を埋め込む
 
 この方式により、公開時刻ごとのCRON実行や、千秋楽翌日のページ再生成を必須としない。
 
-Public Pageの内容を変更する必要がある場合のみ、管理者の明示的な更新Actionによって再生成する。
+Public Pageの内容を変更する必要がある場合のみ、管理者の明示的な更新Actionによって再生成する。必須の生成トリガー（「Public Page Update」）では、管理者の明示的な更新Actionは必須の再生成を実行するための操作であり、再生成を任意に省略できることを意味しない。

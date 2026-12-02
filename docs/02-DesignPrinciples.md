@@ -634,26 +634,25 @@ Domain Model、Business Flow、ER Diagram、API、UIなど、
 
 # Principle 21
 
-## Plugin First
+## Standalone Application First
 
-StageArtはWordPress Pluginとして実装する。
+StageArtはWordPressを必須としない独立したApplicationとして実装する。
 
-WordPressはCMSであり、
-StageArtのBusiness Logicではない。
+StageArt自身がApplication、API、Business Logic、Persistence、AuthenticationおよびBackground Processingを管理する。
 
-Business LogicはDomain Layerに実装する。
+WordPressは必要に応じて接続する外部Platformの一つであり、StageArtの起動・業務処理・運用の成立条件にしない。
 
 ---
 
 # Principle 22
 
-## Framework Independent
+## Optional Platform Integration
 
-StageArtのDomainはWordPressへ依存しない。
+Domain / ApplicationはWordPressその他の特定PlatformやFrameworkに依存しない。
 
-WordPressはInfrastructureとして扱う。
+WordPress連携が必要な場合は、Infrastructure Adapterとして実装し、StageArt本体の独立稼働を妨げない。
 
-将来、他プラットフォームへ移植できる構造を維持する。
+StageArtのAPI、Database、Authentication、Scheduler / WorkerはStageArt自身の責任で提供する。
 
 ---
 

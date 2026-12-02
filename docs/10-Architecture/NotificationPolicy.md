@@ -68,6 +68,12 @@ StageArt内通知は以下の状態を管理する。
 
 稽古前日の夜に、当該稽古の参加者全員へリマインドを送信する。
 
+## Time-Triggered Notification Execution
+
+出欠回答期限リマインド等、指定時刻に送信する通知はStageArt Scheduler / Job Queueへ登録し、独立したCLI Background Workerが実行する。System CronはWorkerを起動するだけとし、WP-CronやWordPressへのアクセスを実行条件にしない。
+
+Job実行時にはRehearsal・回答期限・通知対象者の最新状態を再取得する。期限変更・稽古取消・完了・回答済み等の状態変化を反映し、重複送信を防止する。配信結果と再試行の扱いはScheduler / Background Job PolicyおよびNotification Deliveryの実装仕様に従う。
+
 ---
 
 # Production Notifications
@@ -171,3 +177,4 @@ V1では以下をStageArt Notificationの対象としない。
 - 立替金申請を会計管理者・公演管理者・代理人へ通知する。
 - StageArtは自由な劇団員間コミュニケーションツールではない。
 - V1では劇団員が入力する自由メッセージ機能を実装しない。
+- 時刻指定通知はStageArt Scheduler / Job Queueで管理し、WP-Cronに依存しない。

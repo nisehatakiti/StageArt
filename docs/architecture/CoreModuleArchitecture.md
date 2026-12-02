@@ -1,4 +1,4 @@
-# StageArt Core / Module Architecture
+# Core Module and Domain Module Architecture
 
 Status: Confirmed - Phase 3. Implements `03-ModularArchitecture.md`'s
 policy concretely, in code: the Rehearsal Module and (as far as
@@ -8,11 +8,14 @@ Repository implementations, or Domain Entities directly. This document
 records what actually exists (files, classes, tables, routes, tests),
 not just the intended policy.
 
+Rehearsal and Accounting are internal Domain Modules of the StageArt Application. StageArt owns its API, database, authentication, Web/mobile clients and Background Worker; WordPress is optional external integration, not a required runtime.
+
 Phase 3 pushed the same boundary one level further: from "a Module
-depends on Core through Contracts" to "a Module's own wiring is
-consolidated enough that it could be registered from a genuinely
-separate WordPress Plugin" - see `docs/architecture/
-WordPressPluginModuleBoundary.md` for the full Phase 3 detail
+depends on Core through Contracts" to “a Module's own wiring is consolidated enough that the StageArt
+Application composition root can register it without reaching into
+another Module's internals” - see `docs/architecture/
+WordPressPluginModuleBoundary.md` (historical filename; the document
+now describes the package boundary, not WordPress Plugin extraction)
 (`RehearsalModuleBootstrap`, `RehearsalInstaller`,
 `RehearsalModuleDescriptor`, the Module-boundary Architecture Tests,
 and the Bootstrap Isolation Tests that prove Rehearsal never touches a
@@ -22,14 +25,14 @@ overall summary; that one is the Phase 3 deep-dive.
 Phase 1 built the Contract layer and a Capability-based Authorization
 boundary but left most call sites still calling Core's concrete
 services directly. Phase 2's job was to make the dependency chain
-**業務Module → Core Contract → Core Adapter → StageArt Core** real in
+**業務Module → Core Contract → Core Adapter → Core Module** real in
 code, not just in this document.
 
 ---
 
 # 1. Purpose
 
-`03-ModularArchitecture.md` established the policy: StageArt Core stays
+`03-ModularArchitecture.md` established the policy: Core Module stays
 a generic platform; Ticket/Rehearsal/Accounting become independently
 extractable Domain Modules. Phase 1 introduced the Contracts. Phase 2
 made them the actual dependency boundary for the Rehearsal Module (in
@@ -43,7 +46,7 @@ logic with **zero** real Core Repository involved.
 # 2. Dependency Diagram
 
 ```text
-                 StageArt Core
+                 Core Module
         (Identity, Organization, Production,
          Membership, Authorization, Notification)
                        │
@@ -61,16 +64,21 @@ logic with **zero** real Core Repository involved.
                    Core Contract (interface)
                     ┌──────────┴──────────┐
                     │                     │
-           CoreAuthorizationAdapter   (future)
-           CoreMembershipAdapter      WordPressAdapter
+           CoreAuthorizationAdapter
+           CoreMembershipAdapter
            CoreProductionContextAdapter
            CoreIdentityAdapter
            CoreOrganizationContextAdapter
            CoreNotificationAdapter
                     │
-            StageArt Core's own
+            Core Module's own
         Application/Domain/Infrastructure
-              (unchanged internals)
+              (current implementation)
+
+WordPress-specific REST / Persistence / Identity / Lifecycle adapters
+belong to the outer runtime boundary, not this Module-to-Core Contract
+diagram. The independent StageArt runtime will replace those adapters;
+it does not require a WordPressAdapter as its target.
 ```
 
 A Module depends on the Contract (an interface in
@@ -78,14 +86,15 @@ A Module depends on the Contract (an interface in
 internal Domain/Infrastructure directly for what the Contract already
 covers. Today exactly one concrete Adapter set exists
 (`StageArt\Core\Adapter\Core*Adapter`, implemented against this
-single-host StageArt installation); a future `WordPressAdapter`
-implementing the same interfaces against a different host's Identity/
-Production/Membership model is the extension point this indirection
-exists for (§12).
+single-host StageArt installation); the Contracts isolate Domain Modules from Core's concrete Application
+and Repository internals. They are an internal modularity boundary,
+not a proposal to make each Module a separate Plugin or deployment.
+The current outer runtime still uses WordPress-specific adapters; those
+are migration targets for the independent StageArt runtime.
 
 ---
 
-# 3. StageArt Core's responsibility
+# 3. Core Module's responsibility
 
 Unchanged from `03-ModularArchitecture.md` §3: Identity/Person,
 Organization, Production Context, Membership (Organization Membership +
@@ -108,12 +117,14 @@ around Core's existing Application/Domain services).
 
 | Contract | Method(s) | Adapter |
 |---|---|---|
-| `IdentityContract` | `resolveCurrentPersonId(int $wordPressUserId): ?PersonId` | `CoreIdentityAdapter` |
+| `IdentityContract` | `resolveCurrentPersonId(int $wordPressUserId): ?PersonId` (current WordPress-hosted implementation) | `CoreIdentityAdapter` |
 | `OrganizationContextContract` | `organizationExists(OrganizationId): bool` | `CoreOrganizationContextAdapter` |
 | `ProductionContextContract` | `getProduction(ProductionId): ?ProductionSummary`, `getProductions(ProductionId[]): array<string, ProductionSummary>` (Phase 4, bulk/N+1-avoidance form), `getProductionOrganizationId(ProductionId): ?OrganizationId` | `CoreProductionContextAdapter` |
 | `MembershipContract` | `activeProductionMemberPersonIds(ProductionId): PersonId[]`, `isProductionMember(PersonId, ProductionId): bool` | `CoreMembershipAdapter` |
 | `AuthorizationContract` | `resolveCurrentPersonId(int): ?PersonId`, `canForProduction(PersonId, ProductionId, string $capability): bool`, `canForOrganization(PersonId, OrganizationId, string $capability): bool` (Phase 3) | `CoreAuthorizationAdapter` |
 | `NotificationContract` | `notify(PersonId, string $type, array $payload): void` | `CoreNotificationAdapter` (new this phase - §14) |
+
+`IdentityContract::resolveCurrentPersonId()` currently accepts a WordPress User ID. This is a real platform coupling in the current implementation, not the target identity model. When StageArt's independent Authentication / Account runtime is implemented, the principal identifier and authentication boundary must be StageArt-owned; this Contract and its adapter must be revised accordingly. Do not treat the current WordPress User ID signature as a permanent Domain requirement.
 
 `ProductionSummary` (`plugin/src/Core/Contract/ProductionSummary.php`)
 stays deliberately minimal (`id`, `name`, `status`) - it does **not**
@@ -374,37 +385,41 @@ unchanged from Phase 1:
 
 ---
 
-# 12. WordPress Plugin Portability / Future Adapter
+# 12. Standalone Application Runtime Boundary
 
-Unchanged policy from `03-ModularArchitecture.md` §7 - Phase 2 widens
-which code the mechanism actually protects, not the mechanism itself:
+The Core Contracts are an **internal Domain Module boundary**:
+Rehearsal and Accounting depend on stable Core Module interfaces rather
+than Core's concrete Repositories or Domain Entities. They do not define
+a WordPress Plugin extension point and do not imply that Modules are
+separately deployable.
 
-```text
-Rehearsal / Accounting Module
-      │
-Core Contract (interface)
-      │
- ┌────┴────┐
- │         │
-CoreAuthorizationAdapter   (future) WordPressAdapter
-CoreMembershipAdapter      implementing the same
-CoreProductionContextAdapter  Contracts against a
-CoreIdentityAdapter          different host
-CoreOrganizationContextAdapter
-CoreNotificationAdapter
-```
+Current runtime facts:
+- The concrete `Core*Adapter` classes wrap Core Module Application /
+  Domain services inside the current WordPress-hosted backend.
+- Repository implementations under `Infrastructure\\WordPress\\Persistence`
+  use WordPress database facilities.
+- Identity resolution currently accepts a WordPress User ID (see §4).
+- REST registration, schema lifecycle and some notification delivery
+  also use WordPress APIs outside the Domain Modules.
 
-No WordPress Plugin extraction was attempted this phase (out of
-scope). What is now true: the Rehearsal Module's full 24-UseCase
-dependency set, and the Accounting Module's 13 migrated UseCases, would
-work unchanged if a future `WordPressAdapter` implementing
-`IdentityContract`/`ProductionContextContract`/`MembershipContract`/
-`AuthorizationContract`/`NotificationContract` were substituted for the
-`Core*Adapter` classes - no Module Application code references a
-concrete Adapter class, only the interfaces. This is no longer just an
-architectural claim: `RehearsalModuleContractIsolationTest` and
-`BudgetModuleContractIsolationTest` prove it by running real UseCases
-against hand-written Fakes instead of any Core Adapter at all.
+Target standalone Application boundary:
+- StageArt owns the composition root, API routing, authentication /
+  principal identity, persistence, schema migration and Background
+  Worker runtime.
+- Domain Module UseCases and their Core Contracts should remain
+  independent of WordPress APIs.
+- WordPress-specific implementations, if still needed, are optional
+  Integration Adapters at the outer boundary. They are not the
+  Application runtime and must not be required to boot or operate it.
+- Migration must replace the current WordPress-specific outer adapters
+  without changing established Domain behavior or API contracts unless
+  a separately reviewed specification requires it.
+
+The isolation tests provide evidence for the **Module-to-Core code
+boundary**: `RehearsalModuleContractIsolationTest` and
+`BudgetModuleContractIsolationTest` run real UseCases against
+hand-written Fakes. They do not prove that the current overall backend
+can run without WordPress; that remains an explicit migration task.
 
 ---
 
@@ -530,7 +545,7 @@ what `Rehearsal.md`/`Ticket.md`/`Accounting.md` now each do):
 - Authorization (Capability names it owns)
 - Notification usage (if any), and whether it goes through
   `NotificationContract`
-- Future WordPress Adapter note
+- Runtime / Infrastructure adapter note (current WordPress dependency and target StageArt-owned implementation)
 - Known coupling / open items, disclosed explicitly rather than implied
   complete
 - (Phase 3, once a Module has one) its own `ModuleDescriptor` and
@@ -541,7 +556,7 @@ what `Rehearsal.md`/`Ticket.md`/`Accounting.md` now each do):
 
 # 17. Final Policy
 
-> StageArt Core provides Identity, Organization, Production Context,
+> Core Module provides Identity, Organization, Production Context,
 > Membership, a generic Capability-based Authorization mechanism
 > (Production-Scope and, as of Phase 3, Organization-Scope), and
 > Notification dispatch - never a Module-named authorization method.
@@ -555,7 +570,7 @@ what `Rehearsal.md`/`Ticket.md`/`Accounting.md` now each do):
 > Repository independence, and, as of Phase 3, its own
 > `RehearsalModuleBootstrap`/`RehearsalInstaller`/
 > `RehearsalModuleDescriptor` consolidating its entire wiring into a
-> form a genuinely separate WordPress Plugin could register - proven by
+> form that the independent StageArt Application runtime composes through its own composition root - proven by
 > a Bootstrap Isolation Test, not just claimed. The Accounting Module
 > adopts the same Contract pattern with zero remaining disclosed
 > exceptions, but has not yet had its own Bootstrap/Installer/Descriptor

@@ -27,18 +27,32 @@ Production作成
     ↓
 内部情報・管理領域を準備
     ↓
-Information Public = 未公開
+Publicity Status = PRIVATE
     ↓
-公開日時を予約
+管理者が公開予約を設定
     ↓
-指定日時にBackground Job / CRON等が実行
+Publicity Status = PUBLIC + 公開日時を保持
     ↓
-Public Visibility = ON
+Public Pageを必要に応じて生成・更新
     ↓
-Public Pageを生成・公開
+各Requestで現在日時と公開日時を比較
+    ↓
+公開日時到達後に対象情報を表示
 ```
 
-情報公開前のProductionについて、一般向けPublic Pageを生成・公開してはならない。
+公開日時の到来だけを理由にBackground Jobで状態を切り替えたり、
+Public Pageを再生成したりしない。公開可否は、生成時に埋め込んだ
+公開設定・公開日時と、Request時点の現在日時（UTC）を、公開サイト側の
+生成済みPHPが比較して判定する。判定のためにStageArt Applicationへ
+問い合わせない。
+
+「Public Pageの成果物を事前生成すること」と「一般利用者へ情報を公開すること」は区別する。
+
+- 予約公開中（Publicity Status = PUBLIC、公開日時が未来）のProductionは、公開日時より前にPublic Pageを事前生成できる。
+- 情報公開前のProductionについて、公開日時より前に一般利用者へ情報を表示してはならない。
+- Publicity StatusがPRIVATEのProductionについて、一般向けPublic Pageを生成・公開してはならない。
+
+詳細は `docs/04-DomainModel/PublicSiteGenerationPolicy.md`「Scheduled Release」に従う。
 
 ---
 
@@ -64,13 +78,19 @@ Content Readiness
 
 # 3. Public Release Scheduling
 
-情報公開は、利用者が指定時刻に手動でボタンを押すことを前提としない。
+情報公開は、利用者が指定時刻に手動で操作することを前提としない。
 
-公演基本情報に表示される`情報公開：未公開`等の状態から公開日時を設定し、指定時刻にBackground Job / CRON等で公開処理を行う。
+公演基本情報から公開日時を設定し、Publicity Statusと公開日時をBusiness Dataとして保持する。公開日時到来時の表示可否は、Public PageへのRequest時点で現在日時と公開日時を比較して判定する。
 
-例えば`2026-10-01 00:00`を指定した場合、利用者が午前0時に操作する必要はない。
+例えば`2026-10-01 00:00`を指定した場合、利用者が午前0時に操作する必要はない。午前0時以降のRequestでは対象情報を公開する。
 
-公開前であれば、公開日時の変更または公開予約の取消を可能とする。
+この表示切替のためにScheduler / CRON Jobを登録しない。公開日時の変更・公開予約の取消は、公開前であれば管理権限に応じて可能とする。
+
+公開日時を変更した場合は、変更後の公開日時を埋め込んだPublic Pageを必ず再生成する。公開予約中または公開中のProductionを中止した場合は、中止をCANCELLEDとしてその時点で確定し、中止情報を反映したPublic Pageを必ず再生成する。これらの再生成は、通常の情報変更時の管理者の確認（YES / NO）では省略できない。
+
+再生成した版が公開されるまでは変更前の版が動作するため、再生成が失敗・遅延した場合は、変更前の公開日時での公開や、中止前の情報の表示が起こりうる。これは現行方式の設計上の制約であり、反映状況の管理とあわせて `docs/04-DomainModel/PublicSiteGenerationPolicy.md`「Scheduled Release」に従う。
+
+公開予約の取消は公演中止とは別の操作とする。取消操作そのものは、上記のとおり公開前であれば可能とする。一方、取消後のPublicity Statusの状態遷移とPublic Pageへの反映方法は未決事項であり、公開日時を埋め込んだ版が残っている場合は取消前の公開日時に情報が表示される可能性がある（同Policy「公開予約の取消」）。
 
 ---
 
@@ -208,4 +228,4 @@ Productionの公演収支・決算はProduction ScopeのJournal Entryから集�
 
 利用者が公演を作る操作はシンプルに保ちつつ、公開タイミング、定員継承、予算再利用、予算カテゴリなどの複雑な処理はStageArtが内部で責任を持って管理する。
 
-特に公開処理は利用者の手動操作に依存せず、指定された公開日時にシステムが確実に処理することを基本とする。
+特に公開処理は利用者の手動操作に依存しない。指定された公開日時の到来時は、生成済みPublic PageがRequestごとに公開日時を判定して自動的に表示を切り替えることを基本とし、公開日時到来を処理するJobや再生成を必要としない。
