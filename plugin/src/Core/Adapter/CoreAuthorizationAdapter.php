@@ -15,11 +15,13 @@ use StageArt\Domain\Production\ProductionRepositoryInterface;
 use StageArt\Domain\Role\RoleKey;
 
 /**
- * StageArt Core/Module Architecture: the concrete "StageArt Adapter"
- * implementing AuthorizationContract for the current, single-host
- * StageArt Core - see docs/architecture/CoreModuleArchitecture.md's
- * "WordPress Adapter" section for the future swap this indirection
- * exists to make possible.
+ * StageArt Core/Module Architecture: the concrete Core Adapter
+ * implementing AuthorizationContract for StageArt's internal Core
+ * Module - see docs/architecture/CoreModuleArchitecture.md §12
+ * ("Standalone Application Runtime Boundary") for why Domain Modules
+ * depend on the Contract rather than on this class: the outer,
+ * currently WordPress-hosted runtime can be migrated to StageArt's own
+ * runtime without changing the Modules.
  *
  * Deliberately a thin wrapper: all the actual Role/Permission/
  * PrimaryManager logic still lives in ProductionAuthorizationService

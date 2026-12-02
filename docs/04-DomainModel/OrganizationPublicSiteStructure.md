@@ -10,7 +10,7 @@ Version : 1.2
 
 Organization Public Site（劇団ホームページ）の公開構成を定義する。
 
-Organization Public SiteはStageArt Coreから生成される独立した公開成果物であり、劇団情報・所属メンバー・最新公演・過去公演・外部リンク・自動生成された更新情報への観客向け導線を提供する。
+Organization Public SiteはStageArt本体の業務データから生成される独立した公開成果物であり、劇団情報・所属メンバー・最新公演・過去公演・外部リンク・自動生成された更新情報への観客向け導線を提供する。
 
 ---
 
@@ -59,7 +59,7 @@ ABOUTは劇団が自由に長文を記述できるフリースペースとする
 
 # MEMBERS
 
-MEMBERSはOrganizationに所属しているメンバーをStageArt CoreのOrganization / Person情報から自動表示する。
+MEMBERSはOrganizationに所属しているメンバーをStageArtのOrganization / Person情報から自動表示する。
 
 劇団ホームページ側でメンバー情報を二重管理しない。
 
@@ -88,7 +88,7 @@ MEMBERSはOrganizationに所属しているメンバーをStageArt CoreのOrgani
 
 各公演は対応するProduction Public Siteへのリンクとする。
 
-劇団側が過去公演一覧を個別編集する方式とはせず、StageArt CoreのProduction公開情報から生成する。
+劇団側が過去公演一覧を個別編集する方式とはせず、StageArtのProduction公開情報から生成する。
 
 新しいProductionが公開された際に、過去公演一覧を含むOrganization Public Siteを必要に応じて再生成する。
 
@@ -120,7 +120,7 @@ Organization Public SiteのHOMEには、劇団員が個別に文章を入力す�
 
 V1では、劇団員が更新情報の記事本文を入力する機能は提供しない。
 
-更新情報はStageArt Coreで発生した公開対象情報の変更およびそれに伴うPublic Site Generationをもとに自動生成する。
+更新情報はStageArt本体で発生した公開対象情報の変更およびそれに伴うPublic Site Generationをもとに自動生成する。
 
 例えば以下を更新情報として表示できる。
 
@@ -163,7 +163,7 @@ V2以降で任意メッセージ機能を追加する場合でも、自動生成
 
 # Latest Production Update Rules
 
-Organization Public Siteの最新公演情報は、StageArt CoreのProduction公開情報から生成する。
+Organization Public Siteの最新公演情報は、StageArtのProduction公開情報から生成する。
 
 主な更新トリガー：
 
@@ -200,7 +200,7 @@ Production Public Siteの終了表示は、Production Public Site側で生成時
 
 # Business Rules
 
-- Organization Public SiteはStageArt Coreから生成・公開する。
+- Organization Public SiteはStageArt本体の業務データから生成・公開する。
 - HOME / ABOUT / MEMBERS / PAST PRODUCTIONS / OTHER LINKSを基本構成とする。
 - 過去公演メニューは過去公演が存在する場合のみ表示する。
 - HOMEは最新公演を表示し、「現在公演」の管理ページとはしない。

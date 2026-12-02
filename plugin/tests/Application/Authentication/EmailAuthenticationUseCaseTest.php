@@ -17,19 +17,23 @@ use StageArt\Application\Authentication\RequestPasswordResetCommand;
 use StageArt\Application\Authentication\RequestPasswordResetUseCase;
 use StageArt\Application\Authentication\ResetPasswordCommand;
 use StageArt\Application\Authentication\ResetPasswordUseCase;
+use StageArt\Application\Authentication\UserAccountBlockedException;
 use StageArt\Application\Authentication\VerifyEmailCommand;
 use StageArt\Application\Authentication\VerifyEmailUseCase;
 use StageArt\Application\UserAccount\EmailAlreadyInUseException;
+use StageArt\Domain\UserAccount\UserAccountId;
 use StageArt\Tests\Support\FakeAccessTokenIssuer;
 use StageArt\Tests\Support\FakeAuthMailer;
 use StageArt\Tests\Support\FakeWordPressUserProvisioner;
 use StageArt\Tests\Support\InMemoryEmailCredentialRepository;
 use StageArt\Tests\Support\InMemoryEmailVerificationTokenRepository;
+use StageArt\Tests\Support\InMemoryOrganizationInvitationRepository;
 use StageArt\Tests\Support\InMemoryPasswordResetTokenRepository;
 use StageArt\Tests\Support\InMemoryPersonRepository;
 use StageArt\Tests\Support\InMemoryRefreshTokenRepository;
 use StageArt\Tests\Support\InMemoryTransactionManager;
 use StageArt\Tests\Support\InMemoryUserAccountRepository;
+use StageArt\Tests\Support\NullResolveOrganizationInvitationUseCaseFactory;
 
 final class EmailAuthenticationUseCaseTest extends TestCase
 {
@@ -70,7 +74,9 @@ final class EmailAuthenticationUseCaseTest extends TestCase
             $this->accessTokenIssuer,
             $this->wordPressUserProvisioner,
             new InMemoryTransactionManager(),
-            $this->mailer
+            $this->mailer,
+            NullResolveOrganizationInvitationUseCaseFactory::create(),
+            new InMemoryOrganizationInvitationRepository()
         );
         $this->authenticateWithEmail = new AuthenticateWithEmailUseCase(
             $this->emailCredentials,
@@ -196,6 +202,35 @@ final class EmailAuthenticationUseCaseTest extends TestCase
         $this->authenticateWithEmail->execute(new AuthenticateWithEmailCommand('nobody@example.com', 'password123'));
     }
 
+    /**
+     * StageArt Admin Console V1: the Account Management screen's "ブロック"
+     * bulk action calls UserAccount.suspend() - this confirms a blocked
+     * account's own correct password is no longer enough to log in.
+     */
+    public function test_a_suspended_useraccount_cannot_log_in_even_with_the_correct_password(): void
+    {
+        $registered = $this->registerWithEmail->execute(new RegisterWithEmailCommand('helen@example.com', 'password123'));
+
+        $userAccount = $this->userAccounts->findById(UserAccountId::fromString($registered->userAccountId));
+        $userAccount->suspend();
+        $this->userAccounts->save($userAccount);
+
+        $this->expectException(UserAccountBlockedException::class);
+        $this->authenticateWithEmail->execute(new AuthenticateWithEmailCommand('helen@example.com', 'password123'));
+    }
+
+    public function test_a_disabled_useraccount_cannot_log_in(): void
+    {
+        $registered = $this->registerWithEmail->execute(new RegisterWithEmailCommand('ian@example.com', 'password123'));
+
+        $userAccount = $this->userAccounts->findById(UserAccountId::fromString($registered->userAccountId));
+        $userAccount->disable();
+        $this->userAccounts->save($userAccount);
+
+        $this->expectException(UserAccountBlockedException::class);
+        $this->authenticateWithEmail->execute(new AuthenticateWithEmailCommand('ian@example.com', 'password123'));
+    }
+
     // --- RequestPasswordResetUseCase / ResetPasswordUseCase -------------
 
     public function test_password_reset_flow_changes_the_password_and_revokes_existing_sessions(): void
@@ -256,5 +291,20 @@ final class EmailAuthenticationUseCaseTest extends TestCase
     {
         $this->expectException(InvalidEmailVerificationTokenException::class);
         $this->verifyEmail->execute(new VerifyEmailCommand('never-issued'));
+    }
+
+    public function test_verifying_returns_the_verified_login_address_and_the_token_is_single_use(): void
+    {
+        $this->registerWithEmail->execute(new RegisterWithEmailCommand('erin@example.com', 'password123'));
+        $sentToken = $this->mailer->verificationEmails[0]['token'];
+
+        $this->assertSame('erin@example.com', $this->verifyEmail->execute(new VerifyEmailCommand($sentToken)));
+
+        $userAccount = $this->userAccounts->findByPersonId($this->people->findByWordPressUserId(100)->id());
+        $this->assertTrue($this->emailCredentials->findByUserAccountId($userAccount->id())->isEmailVerified());
+
+        // A used token is still refused - returning the address changes nothing about that.
+        $this->expectException(InvalidEmailVerificationTokenException::class);
+        $this->verifyEmail->execute(new VerifyEmailCommand($sentToken));
     }
 }

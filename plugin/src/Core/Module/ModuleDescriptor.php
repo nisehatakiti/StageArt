@@ -8,18 +8,20 @@ namespace StageArt\Core\Module;
  * StageArt Core/Module Architecture Phase 3 (docs/architecture/
  * WordPressPluginModuleBoundary.md §4): the minimal metadata a Domain
  * Module (Rehearsal today; Accounting/Ticket in the future) declares
- * about itself so Core - or, later, a genuinely separate StageArt Core
- * Plugin - can answer "is this Module present, is it compatible, and
- * what does it depend on" without importing that Module's internals to
- * find out.
+ * about itself so the internal Core Module can answer "is this Module
+ * present, is it compatible, and what does it depend on" without
+ * importing that Module's internals to find out. Modules are internal
+ * functional units of the StageArt application, not separately
+ * distributed plugins.
  *
  * Deliberately minimal: this is metadata only, not a Plugin Loader. It
  * does not resolve dependencies, does not autodiscover Modules, and
  * does not manage activation state - a Module's actual wiring lives in
  * its own Bootstrap class (see `RehearsalModuleBootstrap`), constructed
- * and invoked explicitly by `Presentation\Plugin::boot()` today, and by
- * a future separate Plugin's own entry point once Rehearsal is
- * physically split out.
+ * and invoked explicitly by the application's composition root -
+ * `Presentation\Plugin::boot()` in today's WordPress-hosted backend,
+ * StageArt's own standalone runtime composition root after migration
+ * (docs/architecture/CoreModuleArchitecture.md §12).
  */
 interface ModuleDescriptor
 {
@@ -31,13 +33,14 @@ interface ModuleDescriptor
 
     /**
      * This Module's own version, independent of Core's
-     * `STAGEART_VERSION` - a Module is expected to version itself once
-     * it is a separately-releasable unit.
+     * `STAGEART_VERSION` - an internal marker of the Module's boundary
+     * (Contracts, owned tables) for StageArt's own maintainability, not
+     * a release version of a separately distributed product.
      */
     public function version(): string;
 
     /**
-     * The minimum StageArt Core version this Module's code was written
+     * The minimum internal Core Module version this Module's code was written
      * against (a semver-style string, compared with `version_compare()`
      * by whoever wires the Module up). Not enforced automatically
      * anywhere yet - declaring it now is what lets a future check be

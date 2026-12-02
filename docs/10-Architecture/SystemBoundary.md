@@ -124,8 +124,10 @@ StageArt Applicationを支える
 Operational Infrastructureも存在する。
 
 Primary Environment
-├── Application
+├── Application / API
 ├── Database
+├── Background Worker
+├── System Cron（Worker起動）
 └── Storage
        │
        ├── Replication → Mirror Environment
@@ -162,6 +164,8 @@ StageArtのSystem Boundaryは、
 - Document Management
 - System Administration
 - Operational Management
+- Scheduler / Job Queue
+- Background Worker
 
 ## Outside StageArt
 
@@ -173,6 +177,7 @@ StageArtのSystem Boundaryは、
 - Calendar Service
 - Social Media
 - Email Service
+- WordPress Site / WordPress Platform（任意の連携先。StageArtの起動・稼働条件ではない）
 - その他External Service
 
 ## Hosting / Infrastructure
@@ -182,6 +187,8 @@ StageArtは、
 
 - Application Server
 - Database Server
+- CLI Worker Runtime
+- System Cron
 - File Storage
 - Backup Storage
 - Mirror Server
@@ -189,6 +196,10 @@ StageArtは、
 
 Infrastructureの具体的な構成は、
 Operations Architecture / Backend Architectureで定義する。
+
+WordPressはStageArtのApplication ServerやRuntimeとして必須ではない。
+WordPress連携が必要な場合のみ、独立したIntegration Adapterを介して接続する。
+定期JobはStageArtのJob Queueに保持し、System CronからCLI Workerを起動して実行する。
 
 ---
 

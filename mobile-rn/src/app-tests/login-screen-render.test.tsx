@@ -6,6 +6,15 @@ jest.mock('expo-secure-store', () => ({
   deleteItemAsync: jest.fn(async () => undefined),
 }));
 
+// isGoogleSignInAvailable() would otherwise be false under Jest (the real
+// module-status probe reports RNGoogleSignin "not found" here, same as a
+// real Web deploy) - forced true so this render test can still assert on
+// the Google button's presence alongside every other login-screen element.
+jest.mock('@/auth/googleSignIn', () => ({
+  ...jest.requireActual('@/auth/googleSignIn'),
+  isGoogleSignInAvailable: jest.fn(() => true),
+}));
+
 /** Kept in its own file - see login-flow.test.tsx's docblock for why
  * every renderRouter() call needs a dedicated file in this codebase.
  *
@@ -19,16 +28,20 @@ describe('Login screen', () => {
     global.fetch = jest.fn();
   });
 
-  it('shows the Google button, Email+Password fields, and the register/forgot-password links - with no WordPress terms', async () => {
+  it('step 1 shows the e-mail field, 次へ, 「Googleで続ける」 and the register link - with no WordPress terms', async () => {
     renderRouter('src/app', { initialUrl: '/login' });
 
-    await waitFor(() => expect(screen.getByTestId('login-google-button')).toBeVisible());
+    // Google is offered from the start; the password and forgot-password
+    // parts appear only after 次へ has checked the address
+    // (login-account-check.test.tsx).
+    await waitFor(() => expect(screen.getByTestId('login-email')).toBeVisible());
+    expect(screen.getByTestId('login-next')).toBeVisible();
+    expect(screen.getByTestId('login-google-button')).toBeVisible();
     expect(screen.getByText('Googleで続ける')).toBeVisible();
-    expect(screen.getByTestId('login-email')).toBeVisible();
-    expect(screen.getByTestId('login-password')).toBeVisible();
-    expect(screen.getByTestId('login-submit')).toBeVisible();
     expect(screen.getByTestId('login-register-link')).toBeVisible();
-    expect(screen.getByTestId('login-forgot-password-link')).toBeVisible();
+    expect(screen.queryByTestId('login-password')).toBeNull();
+    expect(screen.queryByTestId('login-submit')).toBeNull();
+    expect(screen.queryByTestId('login-forgot-password-link')).toBeNull();
 
     expect(screen.queryByText(/WordPress/i)).toBeNull();
     expect(screen.queryByText(/Application Password/i)).toBeNull();

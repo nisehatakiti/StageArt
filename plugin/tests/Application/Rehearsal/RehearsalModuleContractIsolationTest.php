@@ -9,6 +9,8 @@ use StageArt\Application\Rehearsal\CreateRehearsalCommand;
 use StageArt\Application\Rehearsal\CreateRehearsalUseCase;
 use StageArt\Application\Rehearsal\RehearsalAccessDeniedException;
 use StageArt\Application\Rehearsal\RehearsalCapability;
+use StageArt\Application\Rehearsal\RehearsalReminderDispatcher;
+use StageArt\Core\Adapter\CoreNotificationAdapter;
 use StageArt\Domain\Person\PersonId;
 use StageArt\Domain\Production\ProductionId;
 use StageArt\Domain\Rehearsal\RehearsalId;
@@ -17,7 +19,9 @@ use StageArt\Tests\Support\FakeAuthorizationContract;
 use StageArt\Tests\Support\FakeIdentityContract;
 use StageArt\Tests\Support\FakeMembershipContract;
 use StageArt\Tests\Support\FakeProductionContextContract;
+use StageArt\Tests\Support\InMemoryNotificationDispatcher;
 use StageArt\Tests\Support\InMemoryRehearsalAttendanceRepository;
+use StageArt\Tests\Support\InMemoryRehearsalReminderScheduler;
 use StageArt\Tests\Support\InMemoryRehearsalRepository;
 use StageArt\Tests\Support\InMemoryTransactionManager;
 
@@ -34,11 +38,13 @@ use StageArt\Tests\Support\InMemoryTransactionManager;
  * are real (in-memory) implementations, since those are Rehearsal
  * Module's *own* repositories, not Core's.
  *
- * If this test passes, a future StageArt Core Adapter swap (e.g. a
- * WordPress-hosted Adapter implementing these same Contracts against a
- * different host's Identity/Production/Membership model - see
- * docs/architecture/CoreModuleArchitecture.md §12) would not require
- * touching this UseCase at all.
+ * If this test passes, replacing what sits behind these Contracts - the
+ * Core Adapters and the currently WordPress-hosted outer runtime, when
+ * StageArt moves to its own standalone runtime (see
+ * docs/architecture/CoreModuleArchitecture.md §12) - would not require
+ * touching this UseCase at all. It proves the Module-to-Core code
+ * boundary only, not that the whole backend already runs without
+ * WordPress.
  */
 final class RehearsalModuleContractIsolationTest extends TestCase
 {
@@ -65,14 +71,19 @@ final class RehearsalModuleContractIsolationTest extends TestCase
         $membership = new FakeMembershipContract();
         $membership->setMembers($productionId, [$phantomMember]);
 
+        $reminderDispatcher = new RehearsalReminderDispatcher($attendances, $productionContext, new CoreNotificationAdapter(new InMemoryNotificationDispatcher()));
+
         $createRehearsal = new CreateRehearsalUseCase(
             $productionContext,
             $rehearsals,
             $attendances,
             $membership,
+            $reminderDispatcher,
+            new InMemoryRehearsalReminderScheduler(),
             $identity,
             $authorization,
-            $transactions
+            $transactions,
+            new \StageArt\Application\Rehearsal\RehearsalLifecycleNotifier(new \StageArt\Core\Adapter\CoreNotificationAdapter(new \StageArt\Tests\Support\InMemoryNotificationDispatcher()))
         );
 
         $result = $createRehearsal->execute(new CreateRehearsalCommand(
@@ -80,10 +91,11 @@ final class RehearsalModuleContractIsolationTest extends TestCase
             1,
             'Run-through',
             null,
+            '2099-01-01T18:00:00+09:00',
+            '2099-01-01T20:00:00+09:00',
+            'Asia/Tokyo',
             null,
-            null,
-            null,
-            null
+            [$phantomMember->toString()]
         ));
 
         $generated = $attendances->findByRehearsalIdAndPhase(
@@ -116,14 +128,19 @@ final class RehearsalModuleContractIsolationTest extends TestCase
 
         $membership = new FakeMembershipContract();
 
+        $reminderDispatcher = new RehearsalReminderDispatcher($attendances, $productionContext, new CoreNotificationAdapter(new InMemoryNotificationDispatcher()));
+
         $createRehearsal = new CreateRehearsalUseCase(
             $productionContext,
             $rehearsals,
             $attendances,
             $membership,
+            $reminderDispatcher,
+            new InMemoryRehearsalReminderScheduler(),
             $identity,
             $authorization,
-            $transactions
+            $transactions,
+            new \StageArt\Application\Rehearsal\RehearsalLifecycleNotifier(new \StageArt\Core\Adapter\CoreNotificationAdapter(new \StageArt\Tests\Support\InMemoryNotificationDispatcher()))
         );
 
         $this->expectException(RehearsalAccessDeniedException::class);

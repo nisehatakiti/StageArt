@@ -521,26 +521,17 @@ StageArtにおける重要なDomain Eventである。
 
 Reservation
       ↓
-Check In
+Check In ──→ CheckInCompleted ──→ History ──→ Audience History
+
+実際の代金受領
       ↓
-CheckInCompleted
-      ├──────────────┐
-      ↓              ↓
-History          Accounting
-      ↓              ↓
-Audience        Ticket Revenue
-History             ↓
-                  Journal Entry
+Payment Fact
+      ↓
+Accounting ──→ 入金・Ticket Revenue Journal Entry
 
-Check Inを実行した時点で、
-観劇実績が確定する。
+標準の当日受付ではPayment FactとCheckInCompletedが同時に発生するため関連付けられる。スタッフ事前集金ではPayment Factが先行し、後日のCheckInCompletedで売上を再計上しない。
 
-CheckInCompletedを契機として、
-
-- Audience History
-- Ticket Revenue
-
-をそれぞれのDomainへ連携する。
+Check Inを実行した時点で、観劇実績が確定する。CheckInCompletedはAudience History生成などの来場記録に利用する。Ticket Revenueの仕訳生成根拠はPayment Factとし、標準の当日受付では同時に発生するCheckInCompletedと関連付けられる。スタッフ事前集金ではPayment Factが先行するため、後日のCheckInCompletedで再計上しない。
 
 ---
 
@@ -552,18 +543,18 @@ Event Handler / Application Processとして実装する。
 例えば、
 
 CheckInCompleted
-
-を受け取って、
-
+    ↓
 History Handler
     ↓
 Audience History
 
+Payment Fact
+    ↓
 Accounting Handler
     ↓
-Ticket Revenue
-    ↓
-Journal Entry
+入金・Ticket Revenue Journal Entry
+
+Accounting HandlerはCheckInCompleted単独では入金・売上仕訳を生成しない。
 
 を実行する。
 
@@ -1460,10 +1451,20 @@ Domain Layerから、
 
 # 59. WordPress Plugin Boundary
 
-StageArtのApplicationは、
-WordPress Pluginとして実装できる。
+StageArtは、
+独自のAPI・DB・認証・Web / モバイルクライアント・Background Workerを所有する
+独立したアプリケーションである。
+WordPressは必須ランタイムではない
+（`SystemBoundary.md`、`docs/architecture/CoreModuleArchitecture.md` §12）。
 
-基本構造：
+ただし、現在のBackend実装（`plugin/`）は
+WordPress Pluginとして動作しており、
+そのWordPress依存部分は独立した実行環境への移行対象である。
+
+本節は、その現在の実装における
+WordPressとの境界を定める。
+
+現在の実装の構造：
 
 WordPress
     ↓

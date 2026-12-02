@@ -112,13 +112,13 @@ Production Basic Information上で現在の公開状態を確認できるよう�
 
 公開設定では、情報公開のタイミングを指定できる。
 
-公開は、利用者が公開時刻に合わせて手動でクリックして実行するActionではなく、指定された公開日時を予約した状態として保持し、Scheduler / CRON等のBackground Jobが指定時刻にPublic Visibilityを有効化する方式を基本とする。
+公開は、利用者が公開時刻に合わせて手動でクリックして実行するActionではなく、Publicity Statusと指定された公開日時をBusiness Dataとして保持する方式を基本とする。
 
-これにより、「午前0時公開」等の時刻指定について、利用者がその時刻に操作する必要をなくす。
+Public Visibilityは、Public PageへのRequest時点で現在日時と公開日時を比較して判定する。判定は公開サイト側の生成済みPHPが行い、StageArt Applicationへは問い合わせない。指定時刻にBackground Jobが状態を切り替える必要はない。これにより、「午前0時公開」等の時刻指定について、利用者がその時刻に操作する必要をなくす。
 
 Public VisibilityとLifecycleは別概念として扱う。
 
-情報公開されていないProductionについてはPublic Pageを生成・公開しない。
+Publicity StatusがPRIVATEのProductionについてはPublic Pageを生成・公開しない。公開予約中のProductionはPublic Pageを事前生成できるが、公開日時より前に一般利用者へ情報を表示しない（`docs/04-DomainModel/PublicSiteGenerationPolicy.md`「Scheduled Release」）。
 
 公開後、Venue、Ticket、Performance等が未確定の場合はPublic Page上でComing Soon表示を利用する。
 
@@ -128,17 +128,16 @@ Public VisibilityとLifecycleは別概念として扱う。
 
 公開予約には少なくとも以下を保持する。
 
-- Release At
-- Release Timezone
-- Release Status
-- Requested By
-- Executed At
+- Release At（公開日時。UTCのInstantとして保存し、公開可否の判定もUTCで行う）
+- Release Timezone（入力・表示に使用するTimezone。公開可否の判定には使用しない）
+- Publicity Status（PRIVATE / PUBLIC）
+- Requested By（監査情報として必要な場合）
 
-指定時刻にBackground JobがReleaseを処理する。
-
-JobはIdempotentに実行できるものとし、同一Productionを二重公開しない。
+Public VisibilityはPublicity StatusとRequest時点の現在日時から導出する。公開日時到来を処理するBackground JobやExecuted Atは必須としない。
 
 公開日時の変更・取消は、公開前であれば管理権限に応じて可能とする。
+
+公開日時を変更した場合は、変更後の公開日時を埋め込んだPublic Siteを必ず再生成する。公開予約中または公開中のProductionを中止（Production LifecycleのCANCELLED）した場合は、中止情報を反映したPublic Siteを必ず再生成する。いずれも管理者の確認（YES / NO）で省略できない（`docs/04-DomainModel/PublicSiteGenerationPolicy.md`「Generation Trigger」「Scheduled Release」）。再生成が失敗・遅延した場合の扱い（反映状況の管理と、現行方式の設計上の制約）は同Policyに従う。公開予約の取消は公演中止とは別の操作であり、取消操作そのものは上記のとおり公開前であれば可能とする。取消後のPublicity Statusの状態遷移とPublic Siteへの反映方法は、同Policy「公開予約の取消」の未決事項とする。
 
 ---
 
@@ -308,7 +307,7 @@ Production Creation Wizardは「公演を公開可能な状態まで一通り登
 
 定員については、Production Basic Informationで標準予約定員を設定し、各Performanceへ継承する。
 
-公開については、利用者が指定時刻に手動操作するのではなく、公開日時を予約し、Background Jobが指定時刻に公開状態を切り替える。
+公開については、利用者が指定時刻に手動操作するのではなく、公開日時をBusiness Dataとして予約し、Request時点の時刻判定によって公開状態を切り替える。
 
 予算については、必要カテゴリをあらかじめ表示した入力フォームを基本とし、過去Budgetをコピーした場合は既存金額を編集して再利用できるようにする。
 
