@@ -2,7 +2,7 @@
 
 # Publication State Model (Supplement)
 
-Version : 1.0
+Version : 1.0（2026-12-03 追記：D-1 によるアーカイブ廃止の注記を「Target state model」に加えた。正式仕様の変更ではない）
 
 ---
 
@@ -77,6 +77,12 @@ Public Slug / Public Page そのもの（`/organizations/by-slug/{slug}`,
 とされている。したがってARCHIVEDは「公開状態が終わる」ことを意味せず、
 「公演記録として表示し続けるが、Lifecycle上は終了している」ことを表す
 表示上の区分として扱う。
+
+> **D-1（2026-12-03 設計確定、実装は未承認）**：Production Lifecycle の ARCHIVED（アーカイブ操作）は廃止する（2段階。`ProductionLifecycle.md`「Archive Rule」）。第1段階では COMPLETED → ARCHIVED の遷移とアーカイブ操作を廃止し、既存データの読み込みのため値だけを残す。新たに ARCHIVED になる Production はない。
+>
+> - そのため、上表の ARCHIVED を「Production Lifecycle 側の ARCHIVED」に対応させる記述は、D-1 の実装後は成り立たない。
+> - 公演終了後も Production Public Site を削除しない（`PublicSiteLifecycle.md`）という方針は変わらない。
+> - 上表の表示上の区分としての ARCHIVED を残すか、残す場合に何から判定するかは、アーカイブ廃止の第2段階（既存データの確認後、別途承認）で決める。本書ではそれまで決めない。
 
 ---
 

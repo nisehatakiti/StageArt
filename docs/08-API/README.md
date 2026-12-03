@@ -1,7 +1,7 @@
 # StageArt Blueprint
 # API Design
 
-Version : 1.0
+Version : 1.0（2026-12-03 追記：「公演状態・ロック・DB障害の共通エラー」に D-1 会計決算確定のエラーと参照先を注記した。D-1 は設計確定・実装は未承認）
 
 ---
 
@@ -327,6 +327,15 @@ Domain Layerで表現する。
 |500|`stageart_internal_error`|その他のサーバー・DB障害。詳細はサーバーログのみに出力し、応答には含めない|再試行可能とは表示しない|
 
 どの操作がどの公演状態で拒否されるか、およびロックの取得順序は `04-DomainModel/ProductionLifecycle.md`「公演活動の制限」「Production単位のロック規約」を正とする。
+
+> **D-1 会計決算確定（2026-12-03 設計確定、実装は未承認）**
+>
+> - 上表の `stageart_production_closed` は、公演の Lifecycle による拒否である。上表の「決算完了済み」は、D-1 の後は公演完了（COMPLETED）を指し、会計決算の確定は意味しない。ARCHIVED への遷移は D-1 で廃止し、既存データの読み込みのため値だけを残す。
+> - D-1 で加えるエラーは上表（共通の `RestFailureResponder`）に加えない。対象となる操作の Controller の中だけで変換する。
+>   - `PATCH /productions/{id}/accounting/confirm`（会計決算確定）：409 `stageart_production_accounting_not_confirmable`、409 `stageart_production_accounting_already_confirmed`、422 `stageart_production_settlement_incomplete`、422 `stageart_production_settlement_overpaid`。
+>   - 会計決算確定（CONFIRMED）後に拒否する操作（予算・経費・手入力仕訳・メンバー精算と精算取消・Check-in取消・チケットバック／ノルマ設定の更新）：409 `stageart_production_accounting_confirmed`。
+> - 新しいコード名は D-1 設計書の案であり、実装時に既存の命名と重複しないことを確認して確定する。詳細は `ProductionAPI.md`「Confirm Production Accounting（会計決算確定。D-1）」と D-1 設計書 §7.3（https://github.com/nisehatakiti/StageArt/blob/review/d1-accounting-closing-design-v3/docs/handoffs/D1-AccountingClosingConfirmation-Design.md ）を正とする。
+> - 会計決算確定は、団体 Owner・団体管理者の判定を D-5 の権限判定機構に依存するため、D-5 の実装後に実装する。
 
 上の表のほか、公演参加者の招待の作成・再送では、email_key の鍵が設定されていない場合に500 `stageart_email_key_not_configured` を返す（何も保存しない。応答には鍵の版の名前を含めない）。各APIの個別のエラーは、`ParticipantAPI.md`「実装済みエンドポイント（PR #7 R14-B）」と `ProductionAPI.md` を参照。レート制限の上限と時間枠は `docs/handoffs/PR7-R14B-OperationsRunbook.md` §3。
 

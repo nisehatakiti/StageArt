@@ -66,6 +66,14 @@ Productionが会計期間末時点で決算未確定の場合、当該Production
 
 決算確定後に会計上の誤りが判明した場合は、確定済みのJournal Entryを直接変更・削除せず、既存の訂正・Adjustment方針に従う。
 
+> **補足：D-1 会計決算確定との関係（2026-12-03 設計確定、実装は未承認）**
+>
+> - D-1 の会計決算確定（会計決算状態 OPEN → CONFIRMED。`04-DomainModel/ProductionLifecycle.md`「会計決算状態（D-1）」）の条件は、全メンバーのチケットバック精算の完了（不足も払い過ぎもない）だけとする。
+> - 本書の仮売上から正式な売上への振替、公演仕掛金から売上原価への振替、未収金・未払金等の精算の確認は、D-1 の確定条件にも確定処理にも含めない（PO確定 U-9）。D-1 の確定処理は仕訳を作らない。これらの振替は本書「8. 会計処理上の留意点」のとおり未確定事項を含み、別途確定するまで実装しない。
+> - 「2. 団体会計の公演別実績」の決算状態は、D-1 の後は会計決算状態（OPEN / CONFIRMED）で表示する。
+> - 確定後の訂正手段（調整仕訳）は別途仕様化し、それまでは確定後の訂正はできない。
+> - 詳細は D-1 設計書（https://github.com/nisehatakiti/StageArt/blob/review/d1-accounting-closing-design-v3/docs/handoffs/D1-AccountingClosingConfirmation-Design.md ）を正とする。D-1 は D-5 の権限判定機構の実装後に実装する。
+
 ## 6. 会計期間の管理
 
 会計期間はOrganization単位で管理する。会計期間の開始日・終了日を明確にし、各Journal EntryのJournal Dateに基づいて対象期間へ集計する。

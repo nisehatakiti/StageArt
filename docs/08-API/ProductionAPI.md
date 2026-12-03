@@ -1,8 +1,9 @@
 # StageArt Blueprint
 # API : Production
 
-Version : 4.2
+Version : 4.3
 
+- 4.3（2026-12-03）：D-1（会計決算確定。設計確定、実装は未承認）を反映。会計決算確定 API（`PATCH /productions/{id}/accounting/confirm`）と決算確定後の拒否、アーカイブ操作の廃止（2段階）を記載した。現行実装の記述は「現行」と明記して残した。
 - 4.2（2026-11-27）：招待と登録の方針の実装（`feature/invitation-simplify`）に合わせ、「ProductionDelegateの有効性」から同意の条件・`CONSENT_UNCONFIRMED`・`target_not_consented` を除いた。
 
 ---
@@ -128,7 +129,8 @@ Productionのレスポンス（取得・一覧・各状態変更の結果）は�
 - 要求者が公演完了（ACTIVE → COMPLETED）の権限を持ち、かつProductionがACTIVEのときtrueとする。
 - 公演完了の権限を持つのはPrimary Managerのみである（2026-11-24確定、PR #8 統合。それまでは会計管理者・代理人も含めていた）。判定は公演完了APIと同じ認可処理による。
 - 精算が完了していない等、公演完了時の制約は `can_complete` では判定しない。trueでも、公演完了APIはそれらの制約により拒否しうる。
-- 公演開始・アーカイブ・中止等、他の状態変更の権限は `can_complete` に含まれず、従来どおりPrimary Managerのみである。
+- 公演開始・アーカイブ・中止等、他の状態変更の権限は `can_complete` に含まれず、従来どおりPrimary Managerのみである。アーカイブは D-1 で廃止する（「Archive Production（D-1 で廃止）」）。
+- 会計決算確定（D-1）は公演完了とは別の操作であり、`can_complete` では判定しない（「Confirm Production Accounting（会計決算確定。D-1）」）。
 - 画面は、公演完了の操作の表示を `can_complete` で判定する。
 
 Productionのレスポンスは、要求者について次の値も含む（2026-11-24、PR #8 統合）。いずれも画面の表示制御のためのもので、各APIは操作ごとに同じ規則で認可する。
@@ -390,13 +392,19 @@ DelegateRoleに公開権限が定義されている場合に公開できる。
 
 ---
 
-# Archive Production
+# Archive Production（D-1 で廃止）
 
-## Request
+> **D-1（2026-12-03 設計確定、実装は未承認）**：Productionのアーカイブ操作は廃止する（2段階）。以下の旧仕様は、D-1 の実装までの現行動作の記録として残す。
+>
+> - 第1段階（D-1 と同時）：`PATCH /productions/{id}/archive`、COMPLETED → ARCHIVED の遷移、アーカイブ操作の UseCase・画面を廃止する。既存データの読み込みのため、`ProductionStatus` の ARCHIVED の値と、ARCHIVED を終了した公演として扱う既存の分岐は残す。新たに ARCHIVED を作ることはない。
+> - 第2段階（既存データの確認後、別途承認）：ARCHIVED の値と関連する分岐・記述を削除する。
+> - 詳細：D-1 設計書 §10（https://github.com/nisehatakiti/StageArt/blob/review/d1-accounting-closing-design-v3/docs/handoffs/D1-AccountingClosingConfirmation-Design.md）
+
+## Request（現行。D-1 で廃止）
 
 PATCH /api/v1/productions/{productionId}/archive
 
-### Business Rules
+### Business Rules（現行。D-1 で廃止）
 
 - ProductionStatusをArchivedへ変更する。
 - ProductionArchivedを発行する。
@@ -407,6 +415,66 @@ PrimaryManagerはアーカイブできる。
 
 ProductionDelegateは、
 DelegateRoleにアーカイブ権限が定義されている場合にアーカイブできる。
+
+---
+
+# Confirm Production Accounting（会計決算確定。D-1）
+
+> **D-1（2026-12-03 設計確定、実装は未承認）**。詳細は D-1 設計書（https://github.com/nisehatakiti/StageArt/blob/review/d1-accounting-closing-design-v3/docs/handoffs/D1-AccountingClosingConfirmation-Design.md）を正とする。実装は D-5（団体Owner・団体管理者の権限判定）の実装後に行う。
+
+## Request
+
+PATCH /wp-json/stageart/v1/productions/{id}/accounting/confirm
+
+リクエストボディはない。
+
+## Business Rules
+
+- 会計決算状態（`accounting_status`）は Production Lifecycle（`status`）とは独立した状態で、`OPEN`（初期値）と `CONFIRMED` の2つとする。Lifecycle の遷移で会計決算状態は変わらず、決算確定で Lifecycle も変わらない。
+- 決算確定は OPEN → CONFIRMED の一方向で、取消・再オープンはない。
+- 確定できるのは、Lifecycle が COMPLETED または CANCELLED の Production に限る。PLANNING・ACTIVE・ARCHIVED は確定できない。
+- 確定には、全メンバーのチケットバック精算が完了していること（不足も払い過ぎもない。公演完了の精算判定と同じ判定）を要する。既存の精算操作で解消できない払い過ぎがある場合は確定できず、OPEN のまま残る。
+- 仮売上・公演仕掛金の振替など、上記以外の会計処理は確定の条件に含めない。
+- 確定日時（`accounting_confirmed_at`）と確定者（`accounting_confirmed_by`）を記録する。日時は既存の日時列と同じく UTC で保存する。
+- 判定と記録は、Production 行の排他ロックの下、同じトランザクション内で行う。
+- 用語：本書の他の節で「決算完了」と書かれている操作は、公演完了（ACTIVE → COMPLETED、`PATCH /productions/{id}/complete`）を指す。会計決算の確定は本節の操作であり、公演完了とは別である。公演完了の条件（PrimaryManager のみ、全メンバーの精算完了）は変えない。
+
+## Authorization
+
+- `Settlement.Manage` を持つ公演管理者（PrimaryManager）・公演代理人・会計担当
+- 対象 Production の所属団体の Owner・団体管理者（判定は D-5 の権限判定機構に従う。D-1 独自の権限機構は作らない）
+
+## Response
+
+成功時は 200。応答に `accounting_status`、`accounting_confirmed_at`（DATE_ATOM。UTC で復元するため `+00:00`）、`accounting_confirmed_by` を含める。会計集計 API（`GET /productions/{id}/accounting`）にも同じ3項目を加える。団体実績一覧の `closing_confirmed` は `accounting_status` が CONFIRMED のとき true とする（Lifecycle では判定しない）。
+
+## Errors
+
+| 条件 | HTTP | code |
+|---|---|---|
+| Production がない | 404 | `stageart_production_not_found` |
+| 権限がない | 403 | `stageart_production_access_denied` |
+| Lifecycle が COMPLETED・CANCELLED 以外 | 409 | `stageart_production_accounting_not_confirmable` |
+| 既に CONFIRMED | 409 | `stageart_production_accounting_already_confirmed` |
+| 精算の不足 | 422 | `stageart_production_settlement_incomplete` |
+| 精算の払い過ぎ | 422 | `stageart_production_settlement_overpaid` |
+
+上表は本 API 固有のエラーである。未ログイン（401）と、ロック待ちタイムアウト・デッドロック（503 `stageart_database_busy`）は既存の共通エラーとして扱い、本表では重ねて定義しない。詳細は `README.md`（「公演状態・ロック・DB障害の共通エラー」ほか）を参照する。
+
+新しいコード（`stageart_production_accounting_*`）の名前は D-1 設計書の案であり、実装時に既存の命名と重複しないことを確認して確定する。
+
+## 決算確定後に拒否する操作
+
+CONFIRMED の Production では、以下を 409 `stageart_production_accounting_confirmed` で拒否する。閲覧はすべて可能。エラーへの変換は対象操作の Controller の中だけで行い、共通のエラー処理は変更しない。
+
+- 予算の新規作成・編集・確定
+- 経費の登録・編集・申請・取り下げ・再申請・承認（自動仕訳を含む）・却下
+- 手入力仕訳の登録
+- チケットバック精算・精算取消
+- Check-in取消（返金あり・なしとも。CANCELLED の Production を含む）
+- チケットバック設定・ノルマ設定の更新（`PUT /productions/{id}/quota-ticket-back-settings`。どちらか一方だけの変更を含め、更新全体を拒否する。CANCELLED の Production を含む）
+
+予約取消は仕訳に影響しないため、CONFIRMED を理由とした制限は加えない（Lifecycle による既存の制限は維持する）。
 
 ---
 
@@ -586,7 +654,7 @@ PrimaryManagerは以下を実行できる。
 - ProductionDelegateの削除
 - DelegateRoleの設定変更
 - Productionの公開
-- Productionのアーカイブ
+- Productionのアーカイブ（D-1 で廃止。「Archive Production（D-1 で廃止）」）
 
 各DomainのBusiness Ruleによって
 個別に制約される操作は、そのDomainのRuleに従う。
@@ -685,7 +753,7 @@ Production APIは以下のDomain Eventを利用する。
 
 - ProductionCreated
 - ProductionPublished
-- ProductionArchived
+- ProductionArchived（D-1 でアーカイブ操作を廃止するため、発行しなくなる）
 - ProductionPrimaryManagerChanged
 - ProductionDelegateAdded
 - ProductionDelegateUpdated
@@ -708,7 +776,8 @@ Reservation Domainが発行する。
 以下はトランザクションの最初にProduction行を排他ロック（`FOR UPDATE`）で読み直し、その行に変更を適用して保存する。保存は行全体の書き込みのため、ロック前に読んだコピーを保存して、同時に確定した決算完了・中止・設定変更を元に戻すことはない。
 
 - `PUT /productions/{id}`（基本情報・定員・公演時間。定員・公演時間の各Performanceへの反映も同じトランザクション。R6：定員の一括上書きで、CANCELLED以外のいずれかのPerformanceの定員が予約済み席数を下回る場合は409 `stageart_capacity_below_reservations` で全体を拒否し、何も変更しない）
-- `/productions/{id}/activate`、`/complete`、`/cancel`、`/archive`
+- `/productions/{id}/activate`、`/complete`、`/cancel`、`/archive`（`/archive` は D-1 で廃止）
+- `/productions/{id}/accounting/confirm`（D-1。会計決算確定）
 - `/productions/{id}/primary-manager`
 - `/productions/{id}/ticket-sales-settings`
 - `/productions/{id}/quota-ticket-back-settings`
@@ -716,7 +785,11 @@ Reservation Domainが発行する。
 
 予約・受付は同じ行の共有ロックを取るため、これらの処理とは互いに確定を待ち合わせる。
 
+D-1（実装は未承認）：予算・経費・手入力仕訳を更新する9つの UseCase は、トランザクションの最初に Production 行を共有ロックで読み、同じトランザクション内で会計決算状態を確認してから書き込む。手入力仕訳の登録は、`productionId` を持つ（公演に属する）仕訳だけを対象とし、公演に属さない団体の仕訳は対象外とする（D-1 設計書 §8.3.1）。経費の行をロックする UseCase は、Production 行の共有ロックの後に経費の行を排他ロックする。会計決算確定は Production 行の排他ロックを取るため、確定の後に会計の書き込みが残ることはない。
+
 ## 精算と公演状態
+
+現行実装（D-1 の実装前）の動作は次の表のとおり。D-1 の実装後は、精算・精算取消の拒否条件が Lifecycle（COMPLETED）から会計決算状態（CONFIRMED）に変わり、COMPLETED でも会計決算が OPEN の間は精算・精算取消ができる。CONFIRMED 後の拒否は「Confirm Production Accounting（会計決算確定。D-1）」の「決算確定後に拒否する操作」による。ARCHIVED（既存データのみ）は引き続き 409 `stageart_production_closed`。
 
 | エンドポイント | CANCELLED | COMPLETED / ARCHIVED |
 |------|------|------|
@@ -725,7 +798,7 @@ Reservation Domainが発行する。
 | `/productions/{id}/quota-ticket-back-settings`（変更） | 可 | 409 `stageart_production_closed` |
 
 - 判定はProduction行の排他ロック下で読んだStatusで行う。決算完了と精算取消が同時に要求された場合、先に確定した方の結果を後の処理が読む（決算完了が先なら精算取消は409、精算取消が先なら決算完了は未精算額を検出して拒否）。
-- 決算完了後の訂正には、公演を明示的に再開する管理フローが必要（未実装）。
+- 決算完了後の訂正には、公演を明示的に再開する管理フローが必要（未実装）。→ D-1 では、公演の再開も会計決算確定の取消・再オープンも設けない。確定後の訂正手段（調整仕訳）は別途仕様化し、それまでは確定後の訂正はできない。
 
 ## 決算完了と精算の一致（R7）
 

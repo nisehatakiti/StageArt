@@ -2,7 +2,7 @@
 
 # Domain Model : Accounting Policy
 
-Version : 1.5
+Version : 1.5（2026-12-03 追記：D-1 会計決算確定との関係の注記を加えた。D-1 は設計確定・実装は未承認。本書の会計方針そのものは変更しない）
 
 ---
 
@@ -115,6 +115,8 @@ Productionの精算では、Productionに関連する未収金・未払金を確
 
 最終的に未処理の未収金・未払金が残っていないことを確認できる状態を、Productionの決算完了条件の基本とする。ここでいう未収金に、チケット管理上の未収金（関係者予約の「代済み」）は含めない（TicketConsistencyPolicy「関係者予約・代済み・無料招待券」、2026-10-29確定）。
 
+> **D-1（2026-12-03 設計確定、実装は未承認）**：D-1 の会計決算確定（会計決算状態 OPEN → CONFIRMED）の条件は、全メンバーのチケットバック精算の完了（不足も払い過ぎもない）だけとする（`ProductionLifecycle.md`「会計決算状態（D-1）」、D-1 設計書 §4：https://github.com/nisehatakiti/StageArt/blob/review/d1-accounting-closing-design-v3/docs/handoffs/D1-AccountingClosingConfirmation-Design.md ）。上記の未収金・未払金の解消確認は、D-1 の確定条件にも確定処理にも含めない（PO確定 U-9）。システムによる判定として先回りして加えることもしない。
+
 未収金を免除等によって消す場合も、単純な残高削除ではなく、調整として履歴を残す。
 
 ---
@@ -124,6 +126,14 @@ Productionの精算では、Productionに関連する未収金・未払金を確
 Productionの「決算完了」は、Productionに属する会計上の必要な精算・調整が完了したことを意味する。
 
 Productionの決算完了は、Organizationの会計期間Closeとは別概念である。
+
+> **D-1（2026-12-03 設計確定、実装は未承認）**
+>
+> - Production の決算は、会計決算状態（OPEN / CONFIRMED）で表す。会計決算状態は Lifecycle（Production Status）とは独立しており、COMPLETED は「公演完了」を意味し、決算の確定を意味しない（`ProductionLifecycle.md`「会計決算状態（D-1）」）。
+> - 会計決算確定は OPEN → CONFIRMED の一方向で、取消・再オープンはない。Lifecycle が COMPLETED または CANCELLED の Production で行える。ARCHIVED は新たな遷移先として使わない。
+> - CONFIRMED の後は、予算・経費・手入力仕訳・メンバー精算と精算取消・Check-in取消・チケットバック／ノルマ設定の変更を拒否する。会計情報の閲覧はできる。OPEN の間は、Lifecycle が COMPLETED・CANCELLED でも本書の会計操作ができる（Lifecycle による既存の制限は除く）。
+> - 確定できる者は `Settlement.Manage` を持つ公演管理者・公演代理人・会計担当と、所属団体の Owner・団体管理者とする。団体 Owner・団体管理者の判定は D-5 の権限判定機構に従うため、D-1 は D-5 の実装後に実装する。
+> - 会計決算確定も、Organization の会計期間 Close とは別概念である。
 
 Productionが会計期間をまたいだ場合でも、Journal Dateに従って各会計期間のOrganization Accountingへ反映する。
 
@@ -201,6 +211,8 @@ Production終了時に費目ごとの合計額をOrganization Accountingへ新�
 | 公演決算確定日 | `AccountingUIAndReportingPolicy.md`「Production Closing」に従いProduction決算を確定した時点。当該公演の仕掛品を振り替え、売上・原価を確定する |
 | 公演別実績への反映 | 公演決算確定により、団体会計の公演別実績で当該公演が確定済みとして扱われる時点。金額は各Journal EntryのJournal Dateに基づく集計であり、反映のための新たな転記は行わない |
 
+> **D-1（2026-12-03 設計確定、実装は未承認）**：上表の「公演決算確定日」の仕掛品振替、および仮売上から正式な売上への振替は、D-1 の会計決算確定の条件にも処理にも含めない（PO確定 U-9）。D-1 の確定は会計決算状態・確定日時・確定者を記録するだけで、仕訳を作らない。これらの振替は上記のとおり未確定であり、確定するまで実装しない。団体実績一覧の「確定済み」は、D-1 の後は会計決算状態が CONFIRMED であることで判定する。
+
 ---
 
 # Post-Closing Adjustment
@@ -226,6 +238,8 @@ Organization Accountingへ反映
 決算後修正は、Organization Accountingにも通常の会計取引として反映される。
 
 決算完了時点の状態と、決算後修正後の現在状態を追跡できることを基本とする。
+
+> **D-1（2026-12-03 設計確定、実装は未承認）**：D-1 の後、COMPLETED は公演完了を意味し、会計決算が OPEN の間は通常の会計操作で訂正できる（Lifecycle による既存の制限は除く）。本節の「決算後」は会計決算確定（CONFIRMED）後と読み替える。CONFIRMED の後は手入力仕訳の登録も拒否する。Adjustment Journal Entry による確定後の訂正手段は別途仕様化・PO承認の後に設け、それまでは確定後の訂正はできない。確定の取消・再オープンや、強制解除などの迂回手段は設けない。
 
 ---
 
@@ -450,7 +464,7 @@ Mobile / Web UIでAccountingを表示する場合も、OrganizationのAccounting
 - Journal Entryは取引確定時点で計上できる。
 - 予約・依頼時点で金額が確定した会場費・外部スタッフ費・物品購入費等は未払金として計上できる。
 - 会計期間末に、決算未確定Productionの売上残高を仮売上へ振り替える。Check In時点では振り替えない。
-- Production決算確定時に仮売上を正式な売上へ振り替える。
+- Production決算確定時に仮売上を正式な売上へ振り替える（D-1 の会計決算確定の条件・処理には含めない。PO確定 U-9）。
 - Productionが会計期間をまたいでも、仮売上と公演仕掛金をProduction決算確定まで持ち越す。
 - 標準のチケット当日精算運用では、予約成立だけで売上・入金・未収金を計上しない。
 - 当日Check In時に実際にチケット代金を受領した場合は、Payment Factに基づき入金とTicket Revenueを同時に計上する。
@@ -460,7 +474,8 @@ Mobile / Web UIでAccountingを表示する場合も、OrganizationのAccounting
 - Productionが会計期間をまたぐ場合、Journal Dateに従って各会計期間へ反映する。
 - 団体会計の公演別実績は、公演に紐付くJournal Entryの集計として表示し、公演決算確定時に新たな転記を行わない。
 - 期末の仕掛品計上・公演決算確定時の仕掛品振替は `OrganizationAccountingAndProductionCostPolicy.md` に従い、仕訳科目・Journal Date・対象原価の範囲が確定するまで実装しない。
-- COMPLETED後の修正は新たなAdjustment Journal Entryとして記録する。
+- COMPLETED後の修正は新たなAdjustment Journal Entryとして記録する（D-1 の後は、会計決算確定（CONFIRMED）後の修正と読み替える。確定後の訂正手段は別途仕様化する）。
+- Productionの決算は Lifecycle と独立した会計決算状態（OPEN → CONFIRMED の一方向）で表し、COMPLETED・CANCELLED の Production で確定する。確定の条件は全メンバーのチケットバック精算の完了だけとし、CONFIRMED 後は会計の変更操作を拒否し、閲覧は許可する（D-1。設計確定・実装は未承認。D-5 の実装後に実装）。
 - ActualはJournal Entryから集計し、別の正本データとして二重管理しない。
 - Organization AccountingとProduction Accountingは同一Journal Entryを異なるScopeで集計する。
 - AccountingはOrganization単位のOption機能である。

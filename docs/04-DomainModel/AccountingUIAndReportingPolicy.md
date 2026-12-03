@@ -2,7 +2,9 @@
 
 # Accounting UI and Reporting Policy
 
-Version : 1.5
+Version : 1.6
+
+Version 1.6（2026-12-03）：D-1（会計決算確定。設計確定、実装は未承認）を反映。会計決算の確定を Lifecycle から独立した会計決算状態（OPEN / CONFIRMED）とし、確定条件・権限・ロックの開始時点を注記した。仮売上・公演仕掛金の振替は確定条件に含めない。未マージのブランチ `docs/d1-accounting-close-design`（2026-11-25）にある本書の「Version 1.6」は旧設計であり、本版とは別物である（取り込まない）。
 
 Version 1.4（2026-10-30）：立替経費の承認で承認金額を修正する手順を削除した。承認金額は申請金額と一致しなければならない（`ExpenseApprovalWorkflow.md` Version 1.10）。
 
@@ -128,7 +130,13 @@ Journal Entryの物理削除はV1では行わない。
 
 # Production Closing
 
-Productionの決算確定は、Productionに関する未収金・未払金がすべて解消された時点で可能とする。
+> **D-1（2026-12-03 設計確定、実装は未承認）**：Production の決算確定は、Lifecycle（公演完了 ACTIVE → COMPLETED）とは独立した会計決算状態（OPEN / CONFIRMED）を CONFIRMED にする操作とする（`ProductionLifecycle.md`「会計決算状態（D-1）」、`08-API/ProductionAPI.md`「Confirm Production Accounting」）。
+>
+> - 確定できるのは Lifecycle が COMPLETED または CANCELLED の Production で、条件は「全メンバーのチケットバック精算が完了している（不足も払い過ぎもない）」ことと、存在・権限・会計決算状態が OPEN であることだけとする。
+> - 本節の基本Flowにある未収金・未払金の解消確認、仮売上・公演仕掛金の振替は、D-1 の確定条件にも確定処理にも含めない（未実装の会計処理であり、扱いは別途）。本節と「Production Closing Authority」「Production Closing Lock」の記述のうち D-1 と異なるものは、D-1 を優先する。
+> - 詳細は D-1 設計書（https://github.com/nisehatakiti/StageArt/blob/review/d1-accounting-closing-design-v3/docs/handoffs/D1-AccountingClosingConfirmation-Design.md）を正とする。
+
+Productionの決算確定は、Productionに関する未収金・未払金がすべて解消された時点で可能とする。（D-1 の確定条件には含めない。上記の注記）
 
 基本Flow：
 
@@ -158,7 +166,7 @@ YES
 Production決算確定
 ```
 
-公演終了そのものを決算確定条件とはしない。未収金・未払金が残っている場合は決算確定できない。
+公演終了そのものを決算確定条件とはしない。未収金・未払金が残っている場合は決算確定できない。（D-1 の確定条件には含めない。本節冒頭の注記）
 
 Productionの決算確定はOrganization全体の会計期間Closeとは別概念とする。
 
@@ -186,6 +194,13 @@ Productionの決算確定（公演の完了、ACTIVE → COMPLETED）を実行�
 
 Version 1.3（2026-10-28確定）では、会計管理者と代理人もProduction決算を確定できるとしていた。Version 1.5でPrimary Managerのみに改めた。決算・精算の最終確定とProductionの完了は別の権限とし、独立した「会計完了」の状態は設けない（メンバー精算の完了後に、Primary ManagerがProductionを完了する）。
 
+> **D-1（2026-12-03 設計確定、実装は未承認）により、本節を次のとおり改める。**
+>
+> - 「独立した『会計完了』の状態は設けない」は廃止する。会計決算の確定は、Lifecycle とは独立した会計決算状態（OPEN / CONFIRMED）として新設する。
+> - 公演の完了（ACTIVE → COMPLETED）は従来どおり Primary Manager のみとする。これは会計決算の確定ではない。
+> - 会計決算の確定（OPEN → CONFIRMED）を実行できるのは、`Settlement.Manage` を持つ Primary Manager・公演代理人・会計担当（会計管理者）と、所属団体の Owner・団体管理者とする。団体 Owner・団体管理者の判定は D-5 の権限判定機構に従い、D-1 独自の権限機構は作らない。D-1 は D-5 の実装後に実装する。
+> - 既存の役割に、決算確定以外の権限は追加しない。
+
 ---
 
 # Production Closing Lock
@@ -197,6 +212,8 @@ Productionの決算確定後、そのProductionに属する公演会計は完全
 決算確定後に計上漏れ・金額誤り等が発覚した場合は、Productionの決算を開き直して修正するのではなく、Organization Accounting側で調整仕訳を行う。
 
 調整仕訳は通常のJournal Entryとして記録し、元のProduction決算の会計履歴を変更しない。
+
+> **D-1（2026-12-03 設計確定、実装は未承認）**：ロックは会計決算状態が CONFIRMED になった時点で始まる（公演完了 COMPLETED では始まらない）。CONFIRMED 後に拒否する操作は、予算の作成・編集・確定、経費の登録・編集・申請・取り下げ・再申請・承認（自動仕訳を含む）・却下、手入力仕訳の登録、メンバー精算・精算取消、Check-in取消（返金を含む）、チケットバック設定・ノルマ設定の変更とする（`ProductionLifecycle.md`「会計決算確定（CONFIRMED）後の制限（D-1）」）。閲覧はできる。確定の取消・再オープンは認めない。確定後の訂正は調整仕訳の方針とするが、具体的な登録・承認・監査の方法は別途仕様化して PO の承認後に実装し、それまでは確定後の訂正はできない。
 
 ---
 
@@ -295,11 +312,11 @@ POSTED済みJournal Entryを直接編集・削除せず、訂正時には赤黒�
 - 修正は対象明細選択→変更金額入力→確認→赤黒訂正仕訳＋新規Journal Entryの生成で行う。
 - 総勘定元帳をV1から提供する。
 - 総勘定元帳はJournal Entryから生成し、直接編集できない。
-- Production決算は未収金・未払金がすべて解消され、仮売上・公演仕掛金の決算処理を行ったうえで確定可能とする。
-- 会計期間末に決算未確定Productionの売上残高を仮売上へ振り替え、Production決算確定時に正式な売上へ振り替える。Check In時点では仮売上への振替を行わない。
-- Production決算の確定（公演の完了）はPrimary Managerのみとする。それまでの会計業務・決算・精算の最終確定はPrimary Manager、会計管理者、代理人が行える（Version 1.5）。
-- Production決算確定後は公演会計を完全ロックする。
-- 決算後の修正はProduction決算を開き直さず、Organization Accounting側の調整仕訳で行う。
+- Production決算は未収金・未払金がすべて解消され、仮売上・公演仕掛金の決算処理を行ったうえで確定可能とする。（D-1：これらは会計決算確定の条件・処理に含めない。確定条件は全メンバーのチケットバック精算の完了のみ）
+- 会計期間末に決算未確定Productionの売上残高を仮売上へ振り替え、Production決算確定時に正式な売上へ振り替える。Check In時点では仮売上への振替を行わない。（D-1 の確定処理では振替を行わない。未実装）
+- Production決算の確定（公演の完了）はPrimary Managerのみとする。それまでの会計業務・決算・精算の最終確定はPrimary Manager、会計管理者、代理人が行える（Version 1.5）。（D-1：公演の完了は Primary Manager のみのまま。会計決算の確定は独立した操作とし、`Settlement.Manage` を持つ Primary Manager・公演代理人・会計担当と、所属団体の Owner・団体管理者が行う。D-5 の実装後に実装）
+- Production決算確定後は公演会計を完全ロックする。（D-1：ロックは会計決算状態が CONFIRMED になった時点から。「Production Closing Lock」）
+- 決算後の修正はProduction決算を開き直さず、Organization Accounting側の調整仕訳で行う。（D-1：確定の取消・再オープンはない。調整仕訳の詳細は別途仕様化し、それまでは確定後の訂正はできない）
 - BSをA4一枚程度、資産と負債/純資産の左右2列で出力する。
 - PLをA4一枚程度、収益と費用の左右2列で出力する。
 - 初期純資産はOrganization登録時に入力する。

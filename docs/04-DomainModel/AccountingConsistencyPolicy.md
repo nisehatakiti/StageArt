@@ -2,7 +2,7 @@
 
 # Domain Consistency Policy : Accounting
 
-Version : 1.2
+Version : 1.2（2026-12-03 追記：「Settlement and Closing」に「会計決算確定（D-1）との整合」を加えた。D-1 は設計確定・実装は未承認）
 
 ---
 
@@ -224,6 +224,22 @@ Productionの決算完了は、Productionに必要な未収金・未払金・返
 Productionの決算完了とOrganizationのAccounting Period Closeは別概念である。
 
 ProductionがCOMPLETEDになった後に計上漏れ等が判明した場合も、過去仕訳を書き換えずAdjustment Journal Entryを追加する。
+
+## 会計決算確定（D-1）との整合
+
+> D-1（2026-12-03 設計確定、**実装は未承認**）。詳細は `ProductionLifecycle.md`「会計決算状態（D-1）」「Production単位のロック規約」と D-1 設計書（https://github.com/nisehatakiti/StageArt/blob/review/d1-accounting-closing-design-v3/docs/handoffs/D1-AccountingClosingConfirmation-Design.md ）§4・§8.3 を正とする。
+
+- **状態**：Production の決算は会計決算状態（OPEN / CONFIRMED）で表す。Lifecycle とは独立し、COMPLETED は公演完了を意味して決算の確定を意味しない。確定は OPEN → CONFIRMED の一方向で、取消・再オープンはない。COMPLETED または CANCELLED の Production で確定できる。ARCHIVED は新たな遷移先として使わない。
+- **確定の条件**：全メンバーのチケットバック精算の完了（不足も払い過ぎもない）だけとする。上記の未収金・未払金・返金・調整等の処理の完了、および仮売上・公演仕掛金の振替は、D-1 の確定条件にも確定処理にも含めない（PO確定 U-9）。確定処理は仕訳を作らない。
+- **確定後の整合**：CONFIRMED の後は、仕訳を作る、または確定チケットバック額・精算に影響する操作（経費の承認、手入力仕訳の登録、Check-in取消、メンバー精算・精算取消、チケットバック／ノルマ設定の変更）と、予算・経費の変更を拒否する。閲覧はできる。予約取消は仕訳に影響しないため、CONFIRMED を理由とした制限は加えない。
+- **トランザクションとロック**：
+  - 会計決算確定は、Production 行を排他ロックで読み直し、同じトランザクションの中で Lifecycle・会計決算状態・精算の完了を判定してから CONFIRMED を保存する。
+  - 予算・経費・手入力仕訳（公演に属するもの）の各操作は、書き込みトランザクションの最初に Production 行を共有ロックで読み、同じトランザクションの中で会計決算状態を確認してから書き込む。経費の行をロックする操作は、Production 行の共有ロック → 判定 → 経費の行の排他ロックの順とする。
+  - メンバー精算・精算取消・チケットバック／ノルマ設定の変更（Production 行の排他ロック）と Check-in取消（共有ロック）は、既存のロックの下で判定する。
+  - これにより、確定と同時に実行された会計操作が確定後に保存されることはない。ロック順は既存の規約（Production → 下位の行）に従う。予算の行のロックがないことによる同時更新の問題は D-1 の対象外とする。
+- **確定後の訂正**：上記の「COMPLETEDになった後」の Adjustment Journal Entry は、D-1 の後は会計決算確定（CONFIRMED）後の訂正と読み替える。確定後の訂正手段（調整仕訳）は別途仕様化・PO承認の後に設け、それまでは確定後の訂正はできない。会計決算が OPEN の間は、COMPLETED でも通常の会計操作で訂正できる（Lifecycle による既存の制限は除く）。
+- **期間 Close との関係**：会計決算確定も、Organization の Accounting Period Close とは別概念である。
+- **実装の依存**：確定できる団体 Owner・団体管理者の判定は D-5 の権限判定機構に従うため、D-1 は D-5 の実装後に実装する。
 
 ---
 

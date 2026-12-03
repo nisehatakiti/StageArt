@@ -1,7 +1,7 @@
 # StageArt Blueprint
 # API : Reservation
 
-Version : 5.0
+Version : 5.0（2026-12-03 追記：「公演状態による制限」に D-1 の注記を加えた。D-1 は設計確定・実装は未承認。予約取消の仕様は変更しない）
 
 ---
 
@@ -445,6 +445,14 @@ ReservationCancelledを発行する。
 - ロック待ちタイムアウト・デッドロックは503 `stageart_database_busy`（何も保存されていない。再実行可能）、その他のDB障害は500 `stageart_internal_error`（`README.md`「公演状態・ロック・DB障害の共通エラー」）。
 - 予約・当日券のpriceSnapshotは、ロック取得後に読み直したTicketの価格で記録する。Ticketの価格変更後も、確定済みReservationのpriceSnapshotは変わらない。
 - 状態ごとの業務ルールは `04-DomainModel/ProductionLifecycle.md`「公演活動の制限」を正とする。
+
+> **D-1（2026-12-03 設計確定、実装は未承認。D-5 の権限判定機構の実装後に実装）**：上表は現行の制限である。D-1 での扱いは次のとおり（`04-DomainModel/ProductionLifecycle.md`「会計決算確定（CONFIRMED）後の制限（D-1）」、`ProductionAPI.md`「Confirm Production Accounting（会計決算確定。D-1）」）。
+>
+> - 会計決算状態が CONFIRMED の Production では、`.../checkin/reservations/{reservation_id}/reverse`（Check-in取消）を 409 `stageart_production_accounting_confirmed` で拒否する。CANCELLED の Production も対象とする。会計決算状態が OPEN の CANCELLED では、上表のとおり受け付ける。
+>   - 優先順位：COMPLETED かつ CONFIRMED では、上表の Lifecycle による判定が先に当たり、409 `stageart_production_closed` を返す。CANCELLED かつ CONFIRMED では、会計決算確定による拒否として 409 `stageart_production_accounting_confirmed` を返す（D-1 設計書 §11.1）。
+> - `/reservations/{number}/cancel`（セルフサービス取消）は、仕訳に影響しないため、CONFIRMED を理由とした制限を加えない。上表の Lifecycle による制限（CANCELLED は可、COMPLETED / ARCHIVED は409）を維持する。
+> - その他のエンドポイントの制限は変えない。
+> - 上記の「決算完了」は、D-1 の後は公演完了（COMPLETED）を指す。ARCHIVED への遷移は D-1 で廃止し、既存データの読み込みのため値だけを残す。
 
 ---
 

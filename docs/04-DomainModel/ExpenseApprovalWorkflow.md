@@ -2,7 +2,7 @@
 
 # Domain Model : Expense Approval Workflow
 
-Version : 1.12
+Version : 1.12（2026-12-03 追記：D-1 会計決算確定との関係の注記と「会計決算確定（CONFIRMED）後の経費操作（D-1）」を加えた。D-1 は設計確定・実装は未承認）
 
 ---
 
@@ -36,6 +36,8 @@ Version 1.12では、2026-11-24確定事項（PR #8 統合）に従い、次の�
 
 - Production決算の確定（公演の完了、ACTIVE → COMPLETED）はPrimary Managerのみとした（Version 1.6の権限者を置き換える）。代理人・会計管理者は、経費承認と、メンバー精算等の決算・精算の最終確定までを行う。
 - 「Accounting Visibility」の表を、実装された会計権限（`Accounting.Update`・`Budget.Activate`・`Settlement.Manage`。Primary Manager・代理人・会計管理者が保持）に合わせて改めた。会計権限の保持は、他人のExpenseを編集する権限を含まない（編集は申請者本人のみ）。
+
+> **D-1（2026-12-03 設計確定、実装は未承認）との関係**：本書の「Production決算の確定」は、公演の完了（ACTIVE → COMPLETED、Primary Managerのみ）を指す。D-1 の「会計決算確定」（会計決算状態 OPEN → CONFIRMED。`ProductionLifecycle.md`「会計決算状態（D-1）」）はこれとは別の操作であり、公演の完了は会計決算確定を意味しない。会計決算確定後のExpense操作の制限は「会計決算確定（CONFIRMED）後の経費操作（D-1）」による。
 
 本Workflowは、一般Memberが日常的な小口支出を登録できるようにしつつ、承認前の申請を正式なAccounting Actualへ反映させないための最小限の業務フローを定義する。
 
@@ -84,6 +86,8 @@ Accountingの予算・実績は、一般Memberには公開しない。
 | 決算・精算の最終確定（メンバー精算。Version 1.12：`Settlement.Manage`） | ○ | 代理人・ACCOUNTING_MANAGER | × |
 | 公演の完了（Production決算の確定、ACTIVE → COMPLETED。Version 1.12） | ○ | × | × |
 | 他人のExpenseを編集 | × | × | × |
+
+> **D-1（設計確定、実装は未承認）**：上表の「公演の完了（Production決算の確定）」は D-1 の会計決算確定ではない。会計決算確定の権限者は本表では定義せず、`ProductionLifecycle.md`「会計決算状態（D-1）」に従う（団体 Owner・団体管理者の判定は D-5 の権限判定機構に依存する）。上表の各操作のうちExpense・Journal Entry・メンバー精算に関するものは、会計決算確定（CONFIRMED）後は権限にかかわらず拒否する（「会計決算確定（CONFIRMED）後の経費操作（D-1）」）。
 
 Version 1.6（2026-10-28確定事項の反映。Production決算の確定（公演の完了）の権限者はVersion 1.12でPrimary Managerのみに改めた。下記の「Production決算の確定」は当時の規則）：Expense申請の承認・差し戻しとProduction決算の確定は、Primary Manager、代理人、会計管理者が実行できる。代理人はPARTICIPANT_MANAGERとREHEARSAL_MANAGERを併せ持ち、その両方が有効（ACTIVE）なProduction Delegate、会計管理者は有効なACCOUNTING_MANAGERを持つProduction Delegateとする。それ以外のRoleのみを持つProduction Delegateは承認・差し戻し・決算確定できない。判定はBackendの権限 `Expense.Approve` / `Production.Complete` で行い、承認・差し戻しの通知先（承認可能者）にも同じ条件を用いる。承認・差し戻しを行う者は、当該Expenseの申請者・作成者・立替払いを受ける者のいずれでもあってはならない（本人による承認・差し戻しの禁止、「Approval」「Return for Correction」参照。差し戻しはVersion 1.7で追加）。この制約はPrimary Manager・代理人・会計管理者のいずれにも適用する。承認・差し戻しの権限は、承認のために当該ProductionのExpenseを閲覧することを含むが、Budgetの入力・変更、他者のExpenseの編集、支払済みにする操作等、他の会計権限を付与しない。
 
@@ -148,6 +152,29 @@ SUBMITTED
 承認されたExpenseは、承認時点で会計へ転記する。
 
 承認後に別の「会計転記承認」「仕訳確認」「Posting確認」等の中間Workflowを設けない。
+
+---
+
+# 会計決算確定（CONFIRMED）後の経費操作（D-1）
+
+> D-1（2026-12-03 設計確定、**実装は未承認**）。詳細は D-1 設計書（https://github.com/nisehatakiti/StageArt/blob/review/d1-accounting-closing-design-v3/docs/handoffs/D1-AccountingClosingConfirmation-Design.md）§8 を正とする。本節はExpenseの状態遷移・権限・承認の規則を変更しない。
+
+会計決算状態が CONFIRMED の Production（`ProductionLifecycle.md`「会計決算状態（D-1）」）では、そのProductionに属するExpenseについて次の操作を 409 `stageart_production_accounting_confirmed` で拒否する。
+
+| 操作 | CONFIRMED 後 |
+|---|---|
+| 登録 | 拒否 |
+| 編集（申請者本人を含む） | 拒否 |
+| 申請・取り下げ・再申請 | 拒否 |
+| 承認（承認時の自動仕訳を含む） | 拒否 |
+| 差し戻し（内部状態REJECTED） | 拒否 |
+| Expense・領収書・関連する仕訳の閲覧 | 可 |
+
+- 会計決算状態の CONFIRMED は、Expenseの旧形式の状態 CONFIRMED（「Legacy CONFIRMED Expense」）とは別のものである。
+- 会計決算状態が OPEN の間は、Production の Lifecycle（COMPLETED・CANCELLED を含む）にかかわらず、本書の現行の規則のとおり操作できる。
+- 判定は、書き込みと同じトランザクションの中で、Production 行を共有ロックで読んだ会計決算状態で行う。経費の行をロックする操作（編集・申請・取り下げ・再申請・承認・差し戻し）は、Production 行の共有ロック → 会計決算状態の判定 → 経費の行の排他ロックの順とする（D-1 設計書 §8.3.1。ロック順は `ProductionLifecycle.md`「Production単位のロック規約」に従う）。
+- 確定後の訂正手段（調整仕訳）は別途仕様化する。それまでは、確定後に見つかったExpenseの誤りを本Workflowで訂正できない。
+- 支払済み（SETTLED）は未実装のため、D-1 の対象外とする。旧形式の確認操作は既に全リクエストを拒否しているため、D-1 で変更しない。
 
 ---
 
@@ -603,7 +630,8 @@ Member向けExpense登録機能は、会場費・外注費等の大口支出を�
 - 通知からExpenseの確認・承認・差し戻しへ進められる。
 - Primary Manager、代理人、または対象Productionで有効なACCOUNTING_MANAGERのProduction DelegateがExpense申請を承認・差し戻しできる。それ以外のProduction Delegateであることだけでは承認できない（Version 1.6）。
 - 申請者・作成者・受取人による承認・差し戻しは禁止する（差し戻しはVersion 1.7）。Primary Manager・代理人・会計管理者のいずれにも適用する。承認権限者が自分しかいない場合に自身が申請したExpenseは、別の承認権限者の任命が必要となる。
-- 決算・精算の最終確定（メンバー精算等）はPrimary Manager、代理人、会計管理者が行える。公演の完了（Production決算の確定、ACTIVE → COMPLETED）はPrimary Managerのみとする（Version 1.12。Version 1.6では代理人・会計管理者も確定できるとしていた）。
+- 決算・精算の最終確定（メンバー精算等）はPrimary Manager、代理人、会計管理者が行える。公演の完了（Production決算の確定、ACTIVE → COMPLETED）はPrimary Managerのみとする（Version 1.12。Version 1.6では代理人・会計管理者も確定できるとしていた）。D-1 の会計決算確定はこれとは別の操作とする（D-1。設計確定・実装は未承認）。
+- 会計決算確定（CONFIRMED）後は、当該ProductionのExpenseの登録・編集・申請・取り下げ・再申請・承認・差し戻しを拒否し、閲覧は許可する（「会計決算確定（CONFIRMED）後の経費操作（D-1）」。D-1。設計確定・実装は未承認）。
 - 会計管理者のBudget閲覧・変更、Actual閲覧、Expense登録、Journal Entry確定に関する権限は本表では定義せず、各機能の権限仕様に従う。
 - 承認金額は申請金額と完全に一致しなければならない。承認者は増額・減額できない（単一明細・複数明細とも。Version 1.10）。
 - 金額や内容に疑義がある場合は承認せず差し戻し、申請者が修正して再申請する。
