@@ -420,7 +420,7 @@ DelegateRoleにアーカイブ権限が定義されている場合にアーカ�
 
 # Confirm Production Accounting（会計決算確定。D-1）
 
-> **D-1（2026-12-03 設計確定、実装は未承認）**。詳細は D-1 設計書（https://github.com/nisehatakiti/StageArt/blob/review/d1-accounting-closing-docs-final/docs/handoffs/D1-AccountingClosingConfirmation-Design.md）を正とする。実装は D-5（会計情報の閲覧権限整備〔名称案〕。団体Owner・団体管理者の権限判定を含む）全体の完了後に着手する。
+> **D-1（2026-12-03 設計確定、実装は未承認）**。詳細は D-1 設計書（https://github.com/nisehatakiti/StageArt/blob/review/d1-accounting-closing-docs-final/docs/handoffs/D1-AccountingClosingConfirmation-Design.md）を正とする。実装は D-5（会計情報の閲覧権限整備。団体Owner・団体管理者の権限判定を含む）全体の完了後に着手する。
 
 ## Request
 
