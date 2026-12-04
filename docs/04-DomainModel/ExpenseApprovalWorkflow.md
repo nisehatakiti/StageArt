@@ -157,7 +157,7 @@ SUBMITTED
 
 # 会計決算確定（CONFIRMED）後の経費操作（D-1）
 
-> D-1（2026-12-03 設計確定、**実装は未承認**）。詳細は D-1 設計書（https://github.com/nisehatakiti/StageArt/blob/review/d1-accounting-closing-design-v3/docs/handoffs/D1-AccountingClosingConfirmation-Design.md）§8 を正とする。本節はExpenseの状態遷移・権限・承認の規則を変更しない。
+> D-1（2026-12-03 設計確定、**実装は未承認**）。詳細は D-1 設計書（https://github.com/nisehatakiti/StageArt/blob/review/d1-accounting-closing-docs-final/docs/handoffs/D1-AccountingClosingConfirmation-Design.md）§8 を正とする。本節はExpenseの状態遷移・権限・承認の規則を変更しない。
 
 会計決算状態が CONFIRMED の Production（`ProductionLifecycle.md`「会計決算状態（D-1）」）では、そのProductionに属するExpenseについて次の操作を 409 `stageart_production_accounting_confirmed` で拒否する。
 

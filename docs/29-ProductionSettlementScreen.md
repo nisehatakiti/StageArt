@@ -173,7 +173,7 @@ The Production-wide Quota (ノルマ) uses its own sales-performance count, whic
 
 ### 7.3 After the accounting closing is confirmed (D-1, design confirmed 2026-12-03, implementation not approved)
 
-Supplement only. The rules in 7.1 and 7.2 are unchanged. The D-1 design document is authoritative: https://github.com/nisehatakiti/StageArt/blob/review/d1-accounting-closing-design-v3/docs/handoffs/D1-AccountingClosingConfirmation-Design.md
+Supplement only. The rules in 7.1 and 7.2 are unchanged. The D-1 design document is authoritative: https://github.com/nisehatakiti/StageArt/blob/review/d1-accounting-closing-docs-final/docs/handoffs/D1-AccountingClosingConfirmation-Design.md
 
 - **Terminology.** "Production Completion (決算完了)" in 7.2 means the Lifecycle transition ACTIVE → COMPLETED (公演完了). It is not the D-1 accounting closing confirmation (会計決算確定), which moves the accounting status from OPEN to CONFIRMED independently of the Lifecycle (`docs/04-DomainModel/ProductionLifecycle.md` 「会計決算状態（D-1）」).
 - **Before confirmation (OPEN).** 精算済みにする and cancelling the last settlement stay available, including after the Production is COMPLETED. Cancelling a settlement does not return the Production to ACTIVE.
@@ -181,7 +181,7 @@ Supplement only. The rules in 7.1 and 7.2 are unchanged. The D-1 design document
 - **After confirmation (CONFIRMED).** 精算済みにする and cancelling a settlement are refused with 409 `stageart_production_accounting_confirmed`. The screen disables or hides these operations and shows 「決算確定済み」 with the confirmation time in JST.
 - **Still viewable after confirmation.** The member list, confirmed ticket-back amounts, settled amounts, 未精算 / 精算済み / 払い過ぎ states, and the quota shortfall shown in the settlement summary.
 - There is no reopening. A correction procedure after confirmation is not decided (see 8. Scope).
-- D-1 is implemented after the D-5 permission mechanism is available.
+- D-1 is started only after D-5 as a whole is complete (completing only its shared permission mechanism is not enough).
 
 ---
 

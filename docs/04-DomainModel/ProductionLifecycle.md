@@ -4,7 +4,7 @@
 
 Version : 1.3
 
-- 1.3（2026-12-03）：D-1（会計決算確定。設計確定、実装は未承認）を反映。COMPLETED を「公演完了」とし、会計決算の確定を Lifecycle から独立した会計決算状態（OPEN / CONFIRMED）として定義した。アーカイブ操作の廃止（2段階）を記載した。現行実装（D-1 の実装前）の動作の記述は「現行」と明記して残した。詳細は D-1 設計書（https://github.com/nisehatakiti/StageArt/blob/review/d1-accounting-closing-design-v3/docs/handoffs/D1-AccountingClosingConfirmation-Design.md）を正とする。
+- 1.3（2026-12-03）：D-1（会計決算確定。設計確定、実装は未承認）を反映。COMPLETED を「公演完了」とし、会計決算の確定を Lifecycle から独立した会計決算状態（OPEN / CONFIRMED）として定義した。アーカイブ操作の廃止（2段階）を記載した。現行実装（D-1 の実装前）の動作の記述は「現行」と明記して残した。詳細は D-1 設計書（https://github.com/nisehatakiti/StageArt/blob/review/d1-accounting-closing-docs-final/docs/handoffs/D1-AccountingClosingConfirmation-Design.md）を正とする。
 - 注記：未マージのブランチ `docs/d1-accounting-close-design`（2026-11-25）にある本書の「Version 1.3」は旧設計であり、本版とは別物である（取り込まない）。
 
 ---
@@ -52,7 +52,7 @@ COMPLETED
 
 # 会計決算状態（D-1）
 
-> D-1（2026-12-03 設計確定、**実装は未承認**）。詳細は D-1 設計書（https://github.com/nisehatakiti/StageArt/blob/review/d1-accounting-closing-design-v3/docs/handoffs/D1-AccountingClosingConfirmation-Design.md）を正とする。
+> D-1（2026-12-03 設計確定、**実装は未承認**）。詳細は D-1 設計書（https://github.com/nisehatakiti/StageArt/blob/review/d1-accounting-closing-docs-final/docs/handoffs/D1-AccountingClosingConfirmation-Design.md）を正とする。
 
 | 会計決算状態 | 意味 |
 |---|---|
@@ -63,7 +63,7 @@ COMPLETED
 - 決算確定は OPEN → CONFIRMED の一方向で、取消・再オープンは認めない。確定後の訂正手段（調整仕訳）は別途仕様化し、それまでは確定後の訂正はできない。
 - 決算確定できるのは、Lifecycle が COMPLETED または CANCELLED のときに限る。PLANNING・ACTIVE・ARCHIVED では確定できない。
 - 確定の条件：全メンバーのチケットバック精算が完了していること（不足も払い過ぎもない。公演完了の精算条件と同じ判定）。既存の精算操作で解消できない払い過ぎがある場合は確定できず、OPEN のまま残る。仮売上・公演仕掛金の振替などは確定の条件に含めない。
-- 確定できる者：`Settlement.Manage` を持つ PrimaryManager・公演代理人・会計担当と、所属団体の Owner・団体管理者。団体 Owner・団体管理者の判定は D-5 の権限判定機構に従うため、D-1 は D-5 の実装後に実装する。
+- 確定できる者：`Settlement.Manage` を持つ PrimaryManager・公演代理人・会計担当と、所属団体の Owner・団体管理者。団体 Owner・団体管理者の判定は D-5 の権限判定機構に従う。D-1 は D-5 全体の完了後に着手する。
 - 公演完了（ACTIVE → COMPLETED）の条件（PrimaryManager のみ、全メンバーの精算完了）は変えない。公演完了後、決算確定までは精算・精算取消ができ、精算取消で Lifecycle は ACTIVE に戻らない（COMPLETED かつ未精算の状態を許容し、その間は決算確定できない）。
 - 既存の Production は、スキーマ移行時にすべて OPEN とする。既存データから CONFIRMED を推定しない。CONFIRMED にすべき Production は PO が指定し、別手順で確定する。
 - 確定後に拒否する操作は「公演活動の制限」の「会計決算確定（CONFIRMED）後の制限（D-1）」による。

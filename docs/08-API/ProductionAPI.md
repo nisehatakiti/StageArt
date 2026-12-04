@@ -398,7 +398,7 @@ DelegateRoleに公開権限が定義されている場合に公開できる。
 >
 > - 第1段階（D-1 と同時）：`PATCH /productions/{id}/archive`、COMPLETED → ARCHIVED の遷移、アーカイブ操作の UseCase・画面を廃止する。既存データの読み込みのため、`ProductionStatus` の ARCHIVED の値と、ARCHIVED を終了した公演として扱う既存の分岐は残す。新たに ARCHIVED を作ることはない。
 > - 第2段階（既存データの確認後、別途承認）：ARCHIVED の値と関連する分岐・記述を削除する。
-> - 詳細：D-1 設計書 §10（https://github.com/nisehatakiti/StageArt/blob/review/d1-accounting-closing-design-v3/docs/handoffs/D1-AccountingClosingConfirmation-Design.md）
+> - 詳細：D-1 設計書 §10（https://github.com/nisehatakiti/StageArt/blob/review/d1-accounting-closing-docs-final/docs/handoffs/D1-AccountingClosingConfirmation-Design.md）
 
 ## Request（現行。D-1 で廃止）
 
@@ -420,7 +420,7 @@ DelegateRoleにアーカイブ権限が定義されている場合にアーカ�
 
 # Confirm Production Accounting（会計決算確定。D-1）
 
-> **D-1（2026-12-03 設計確定、実装は未承認）**。詳細は D-1 設計書（https://github.com/nisehatakiti/StageArt/blob/review/d1-accounting-closing-design-v3/docs/handoffs/D1-AccountingClosingConfirmation-Design.md）を正とする。実装は D-5（団体Owner・団体管理者の権限判定）の実装後に行う。
+> **D-1（2026-12-03 設計確定、実装は未承認）**。詳細は D-1 設計書（https://github.com/nisehatakiti/StageArt/blob/review/d1-accounting-closing-docs-final/docs/handoffs/D1-AccountingClosingConfirmation-Design.md）を正とする。実装は D-5（会計情報の閲覧権限整備〔名称案〕。団体Owner・団体管理者の権限判定を含む）全体の完了後に着手する。
 
 ## Request
 

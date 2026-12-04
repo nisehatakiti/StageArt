@@ -134,7 +134,7 @@ Journal Entryの物理削除はV1では行わない。
 >
 > - 確定できるのは Lifecycle が COMPLETED または CANCELLED の Production で、条件は「全メンバーのチケットバック精算が完了している（不足も払い過ぎもない）」ことと、存在・権限・会計決算状態が OPEN であることだけとする。
 > - 本節の基本Flowにある未収金・未払金の解消確認、仮売上・公演仕掛金の振替は、D-1 の確定条件にも確定処理にも含めない（未実装の会計処理であり、扱いは別途）。本節と「Production Closing Authority」「Production Closing Lock」の記述のうち D-1 と異なるものは、D-1 を優先する。
-> - 詳細は D-1 設計書（https://github.com/nisehatakiti/StageArt/blob/review/d1-accounting-closing-design-v3/docs/handoffs/D1-AccountingClosingConfirmation-Design.md）を正とする。
+> - 詳細は D-1 設計書（https://github.com/nisehatakiti/StageArt/blob/review/d1-accounting-closing-docs-final/docs/handoffs/D1-AccountingClosingConfirmation-Design.md）を正とする。
 
 Productionの決算確定は、Productionに関する未収金・未払金がすべて解消された時点で可能とする。（D-1 の確定条件には含めない。上記の注記）
 
@@ -198,7 +198,7 @@ Version 1.3（2026-10-28確定）では、会計管理者と代理人もProducti
 >
 > - 「独立した『会計完了』の状態は設けない」は廃止する。会計決算の確定は、Lifecycle とは独立した会計決算状態（OPEN / CONFIRMED）として新設する。
 > - 公演の完了（ACTIVE → COMPLETED）は従来どおり Primary Manager のみとする。これは会計決算の確定ではない。
-> - 会計決算の確定（OPEN → CONFIRMED）を実行できるのは、`Settlement.Manage` を持つ Primary Manager・公演代理人・会計担当（会計管理者）と、所属団体の Owner・団体管理者とする。団体 Owner・団体管理者の判定は D-5 の権限判定機構に従い、D-1 独自の権限機構は作らない。D-1 は D-5 の実装後に実装する。
+> - 会計決算の確定（OPEN → CONFIRMED）を実行できるのは、`Settlement.Manage` を持つ Primary Manager・公演代理人・会計担当（会計管理者）と、所属団体の Owner・団体管理者とする。団体 Owner・団体管理者の判定は D-5 の権限判定機構に従い、D-1 独自の権限機構は作らない。D-1 は D-5 全体の完了後に着手する。
 > - 既存の役割に、決算確定以外の権限は追加しない。
 
 ---
@@ -314,7 +314,7 @@ POSTED済みJournal Entryを直接編集・削除せず、訂正時には赤黒�
 - 総勘定元帳はJournal Entryから生成し、直接編集できない。
 - Production決算は未収金・未払金がすべて解消され、仮売上・公演仕掛金の決算処理を行ったうえで確定可能とする。（D-1：これらは会計決算確定の条件・処理に含めない。確定条件は全メンバーのチケットバック精算の完了のみ）
 - 会計期間末に決算未確定Productionの売上残高を仮売上へ振り替え、Production決算確定時に正式な売上へ振り替える。Check In時点では仮売上への振替を行わない。（D-1 の確定処理では振替を行わない。未実装）
-- Production決算の確定（公演の完了）はPrimary Managerのみとする。それまでの会計業務・決算・精算の最終確定はPrimary Manager、会計管理者、代理人が行える（Version 1.5）。（D-1：公演の完了は Primary Manager のみのまま。会計決算の確定は独立した操作とし、`Settlement.Manage` を持つ Primary Manager・公演代理人・会計担当と、所属団体の Owner・団体管理者が行う。D-5 の実装後に実装）
+- Production決算の確定（公演の完了）はPrimary Managerのみとする。それまでの会計業務・決算・精算の最終確定はPrimary Manager、会計管理者、代理人が行える（Version 1.5）。（D-1：公演の完了は Primary Manager のみのまま。会計決算の確定は独立した操作とし、`Settlement.Manage` を持つ Primary Manager・公演代理人・会計担当と、所属団体の Owner・団体管理者が行う。D-5 全体の完了後に着手）
 - Production決算確定後は公演会計を完全ロックする。（D-1：ロックは会計決算状態が CONFIRMED になった時点から。「Production Closing Lock」）
 - 決算後の修正はProduction決算を開き直さず、Organization Accounting側の調整仕訳で行う。（D-1：確定の取消・再オープンはない。調整仕訳の詳細は別途仕様化し、それまでは確定後の訂正はできない）
 - BSをA4一枚程度、資産と負債/純資産の左右2列で出力する。

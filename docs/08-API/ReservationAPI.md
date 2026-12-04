@@ -446,7 +446,7 @@ ReservationCancelledを発行する。
 - 予約・当日券のpriceSnapshotは、ロック取得後に読み直したTicketの価格で記録する。Ticketの価格変更後も、確定済みReservationのpriceSnapshotは変わらない。
 - 状態ごとの業務ルールは `04-DomainModel/ProductionLifecycle.md`「公演活動の制限」を正とする。
 
-> **D-1（2026-12-03 設計確定、実装は未承認。D-5 の権限判定機構の実装後に実装）**：上表は現行の制限である。D-1 での扱いは次のとおり（`04-DomainModel/ProductionLifecycle.md`「会計決算確定（CONFIRMED）後の制限（D-1）」、`ProductionAPI.md`「Confirm Production Accounting（会計決算確定。D-1）」）。
+> **D-1（2026-12-03 設計確定、実装は未承認。D-5 全体の完了後に着手）**：上表は現行の制限である。D-1 での扱いは次のとおり（`04-DomainModel/ProductionLifecycle.md`「会計決算確定（CONFIRMED）後の制限（D-1）」、`ProductionAPI.md`「Confirm Production Accounting（会計決算確定。D-1）」）。
 >
 > - 会計決算状態が CONFIRMED の Production では、`.../checkin/reservations/{reservation_id}/reverse`（Check-in取消）を 409 `stageart_production_accounting_confirmed` で拒否する。CANCELLED の Production も対象とする。会計決算状態が OPEN の CANCELLED では、上表のとおり受け付ける。
 >   - 優先順位：COMPLETED かつ CONFIRMED では、上表の Lifecycle による判定が先に当たり、409 `stageart_production_closed` を返す。CANCELLED かつ CONFIRMED では、会計決算確定による拒否として 409 `stageart_production_accounting_confirmed` を返す（D-1 設計書 §11.1）。

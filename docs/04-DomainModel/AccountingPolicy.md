@@ -115,7 +115,7 @@ Productionの精算では、Productionに関連する未収金・未払金を確
 
 最終的に未処理の未収金・未払金が残っていないことを確認できる状態を、Productionの決算完了条件の基本とする。ここでいう未収金に、チケット管理上の未収金（関係者予約の「代済み」）は含めない（TicketConsistencyPolicy「関係者予約・代済み・無料招待券」、2026-10-29確定）。
 
-> **D-1（2026-12-03 設計確定、実装は未承認）**：D-1 の会計決算確定（会計決算状態 OPEN → CONFIRMED）の条件は、全メンバーのチケットバック精算の完了（不足も払い過ぎもない）だけとする（`ProductionLifecycle.md`「会計決算状態（D-1）」、D-1 設計書 §4：https://github.com/nisehatakiti/StageArt/blob/review/d1-accounting-closing-design-v3/docs/handoffs/D1-AccountingClosingConfirmation-Design.md ）。上記の未収金・未払金の解消確認は、D-1 の確定条件にも確定処理にも含めない（PO確定 U-9）。システムによる判定として先回りして加えることもしない。
+> **D-1（2026-12-03 設計確定、実装は未承認）**：D-1 の会計決算確定（会計決算状態 OPEN → CONFIRMED）の条件は、全メンバーのチケットバック精算の完了（不足も払い過ぎもない）だけとする（`ProductionLifecycle.md`「会計決算状態（D-1）」、D-1 設計書 §4：https://github.com/nisehatakiti/StageArt/blob/review/d1-accounting-closing-docs-final/docs/handoffs/D1-AccountingClosingConfirmation-Design.md ）。上記の未収金・未払金の解消確認は、D-1 の確定条件にも確定処理にも含めない（PO確定 U-9）。システムによる判定として先回りして加えることもしない。
 
 未収金を免除等によって消す場合も、単純な残高削除ではなく、調整として履歴を残す。
 
@@ -132,7 +132,7 @@ Productionの決算完了は、Organizationの会計期間Closeとは別概念�
 > - Production の決算は、会計決算状態（OPEN / CONFIRMED）で表す。会計決算状態は Lifecycle（Production Status）とは独立しており、COMPLETED は「公演完了」を意味し、決算の確定を意味しない（`ProductionLifecycle.md`「会計決算状態（D-1）」）。
 > - 会計決算確定は OPEN → CONFIRMED の一方向で、取消・再オープンはない。Lifecycle が COMPLETED または CANCELLED の Production で行える。ARCHIVED は新たな遷移先として使わない。
 > - CONFIRMED の後は、予算・経費・手入力仕訳・メンバー精算と精算取消・Check-in取消・チケットバック／ノルマ設定の変更を拒否する。会計情報の閲覧はできる。OPEN の間は、Lifecycle が COMPLETED・CANCELLED でも本書の会計操作ができる（Lifecycle による既存の制限は除く）。
-> - 確定できる者は `Settlement.Manage` を持つ公演管理者・公演代理人・会計担当と、所属団体の Owner・団体管理者とする。団体 Owner・団体管理者の判定は D-5 の権限判定機構に従うため、D-1 は D-5 の実装後に実装する。
+> - 確定できる者は `Settlement.Manage` を持つ公演管理者・公演代理人・会計担当と、所属団体の Owner・団体管理者とする。団体 Owner・団体管理者の判定は D-5 の権限判定機構に従う。D-1 は D-5 全体の完了後に着手する。
 > - 会計決算確定も、Organization の会計期間 Close とは別概念である。
 
 Productionが会計期間をまたいだ場合でも、Journal Dateに従って各会計期間のOrganization Accountingへ反映する。
@@ -475,7 +475,7 @@ Mobile / Web UIでAccountingを表示する場合も、OrganizationのAccounting
 - 団体会計の公演別実績は、公演に紐付くJournal Entryの集計として表示し、公演決算確定時に新たな転記を行わない。
 - 期末の仕掛品計上・公演決算確定時の仕掛品振替は `OrganizationAccountingAndProductionCostPolicy.md` に従い、仕訳科目・Journal Date・対象原価の範囲が確定するまで実装しない。
 - COMPLETED後の修正は新たなAdjustment Journal Entryとして記録する（D-1 の後は、会計決算確定（CONFIRMED）後の修正と読み替える。確定後の訂正手段は別途仕様化する）。
-- Productionの決算は Lifecycle と独立した会計決算状態（OPEN → CONFIRMED の一方向）で表し、COMPLETED・CANCELLED の Production で確定する。確定の条件は全メンバーのチケットバック精算の完了だけとし、CONFIRMED 後は会計の変更操作を拒否し、閲覧は許可する（D-1。設計確定・実装は未承認。D-5 の実装後に実装）。
+- Productionの決算は Lifecycle と独立した会計決算状態（OPEN → CONFIRMED の一方向）で表し、COMPLETED・CANCELLED の Production で確定する。確定の条件は全メンバーのチケットバック精算の完了だけとし、CONFIRMED 後は会計の変更操作を拒否し、閲覧は許可する（D-1。設計確定・実装は未承認。D-5 全体の完了後に着手）。
 - ActualはJournal Entryから集計し、別の正本データとして二重管理しない。
 - Organization AccountingとProduction Accountingは同一Journal Entryを異なるScopeで集計する。
 - AccountingはOrganization単位のOption機能である。

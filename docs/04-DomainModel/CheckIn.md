@@ -984,7 +984,7 @@ CheckInReversedは来場受付Factの取消・修正判断に利用する。返�
 
 公演状態による制限（PR #7 レビュー R5）：CANCELLED・COMPLETED・ARCHIVEDのProductionでは、Check In・当日券・NO_SHOW・attribution変更・人数減を受け付けない。Check In取消（返金あり・なし）は、来場済みの客に返金するため、CANCELLEDのProductionでは受け付け、精算が締まったCOMPLETED・ARCHIVEDでは受け付けない。詳細は `ProductionLifecycle.md`「公演活動の制限」を正とする。
 
-> **D-1（2026-12-03 設計確定、実装は未承認。D-5 の権限判定機構の実装後に実装）**：上記は現行の制限である。D-1 では次のとおりとする（詳細は `ProductionLifecycle.md`「会計決算確定（CONFIRMED）後の制限（D-1）」と D-1 設計書 §11.1：https://github.com/nisehatakiti/StageArt/blob/review/d1-accounting-closing-design-v3/docs/handoffs/D1-AccountingClosingConfirmation-Design.md ）。
+> **D-1（2026-12-03 設計確定、実装は未承認。D-5 全体の完了後に着手）**：上記は現行の制限である。D-1 では次のとおりとする（詳細は `ProductionLifecycle.md`「会計決算確定（CONFIRMED）後の制限（D-1）」と D-1 設計書 §11.1：https://github.com/nisehatakiti/StageArt/blob/review/d1-accounting-closing-docs-final/docs/handoffs/D1-AccountingClosingConfirmation-Design.md ）。
 >
 > - 会計決算状態が CONFIRMED の Production では、Check In取消（返金あり・なし）を 409 `stageart_production_accounting_confirmed` で拒否する。CANCELLED の Production も対象とする。取消はチケット入金の逆仕訳を作り、確定チケットバック額も変えるためである。
 >   - 優先順位：COMPLETED かつ CONFIRMED では、Lifecycle による既存の判定が先に当たり、409 `stageart_production_closed` を返す。CANCELLED かつ CONFIRMED では、会計決算確定による拒否として 409 `stageart_production_accounting_confirmed` を返す（D-1 設計書 §11.1）。

@@ -101,7 +101,7 @@ ProductionDelegateは以下の操作を行わない。
 
 Budgetの確定・決算完了の確定（決算・精算の最終確定）は、Version 1.2で公演代理人・会計担当に許可した。公演代理人による担当（公演代理人・会計担当・受付担当）の任命・変更は「担当区分と権限一覧」に従う。
 
-> **D-1（2026-12-03 設計確定、実装は未承認）**：上記の「決算完了の確定（決算・精算の最終確定）」は、メンバー精算等の最終確定を指す。D-1 の会計決算確定（会計決算状態 OPEN → CONFIRMED。`04-DomainModel/ProductionLifecycle.md`「会計決算状態（D-1）」）は、既存の `Settlement.Manage` を持つ公演管理者・公演代理人・会計担当が行える。本書の権限・役割の追加や変更は行わない。所属団体の Owner・団体管理者による確定は D-5 の権限判定機構に従うため、D-1 は D-5 の実装後に実装する。
+> **D-1（2026-12-03 設計確定、実装は未承認）**：上記の「決算完了の確定（決算・精算の最終確定）」は、メンバー精算等の最終確定を指す。D-1 の会計決算確定（会計決算状態 OPEN → CONFIRMED。`04-DomainModel/ProductionLifecycle.md`「会計決算状態（D-1）」）は、既存の `Settlement.Manage` を持つ公演管理者・公演代理人・会計担当が行える。本書の権限・役割の追加や変更は行わない。所属団体の Owner・団体管理者による確定は D-5 の権限判定機構に従う。D-1 は D-5 全体の完了後に着手する。
 
 ProductionDelegateがProduction Memberに対して資料を直接配布する機能は提供しない。
 
@@ -216,6 +216,6 @@ Google Driveを利用する場合も、対象DriveはPrimaryManager等の公演�
 - Google Drive連携の管理はPrimaryManager等の公演管理者に限定する。
 - Production Lifecycleの変更はPrimaryManagerに限定する。
 - Production ArchiveはPrimaryManagerに限定する（現行。D-1 でアーカイブ操作を廃止する）。
-- D-1 の会計決算確定は、既存の `Settlement.Manage` を持つ PrimaryManager・公演代理人・会計担当と、D-5 の権限判定による所属団体の Owner・団体管理者が行う。新しい権限・役割は追加しない（D-1。設計確定・実装は未承認。D-5 の実装後に実装）。
+- D-1 の会計決算確定は、既存の `Settlement.Manage` を持つ PrimaryManager・公演代理人・会計担当と、D-5 の権限判定による所属団体の Owner・団体管理者が行う。新しい権限・役割は追加しない（D-1。設計確定・実装は未承認。D-5 全体の完了後に着手）。
 - ProductionDelegateはOrganization自体の管理やRole / Permissionの変更を行わない。
 - （PR #7 R14-B、2026-11-19追記）ProductionDelegateの権限は、その人物が同意を記録済みのACTIVEなParticipantである間だけ有効とする。参加者でなくなった場合（INACTIVE・CANCELLED・WITHDRAWN）は、ProductionDelegateをINACTIVEにする。PrimaryManagerは参加をやめられない（先に管理者を引き継ぐ）。詳細は `04-DomainModel/ProductionDelegate.md`「担当者の有効性（PR #7 R14-B）」。
