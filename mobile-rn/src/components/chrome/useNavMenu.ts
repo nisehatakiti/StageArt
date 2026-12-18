@@ -71,9 +71,20 @@ const HOME_CONTEXT_ITEMS: NavMenuItem[] = [
  * flow, so it has no separate menu entry.
  */
 
-function buildOrganizationContextItems(id: string, isOwner: boolean, accountingEnabled: boolean): NavMenuItem[] {
+/**
+ * D-3 (PO決定 2026-12-02): 「団体情報」 opens for the Owner and the
+ * Organization Manager (ORGANIZATION_MANAGER) - the same roles
+ * organizations/[id]/edit.tsx's `canEdit` and the server's
+ * UpdateOrganizationUseCase (and its logo / SNS / external-link
+ * siblings) allow. The Owner-only operations elsewhere are not widened.
+ */
+function canEditOrganization(role: string | null | undefined): boolean {
+  return role === 'OWNER' || role === 'ORGANIZATION_MANAGER';
+}
+
+function buildOrganizationContextItems(id: string, canOpenOrganizationInfo: boolean, accountingEnabled: boolean): NavMenuItem[] {
   const items: NavMenuItem[] = [
-    { key: 'organization-info', label: '団体情報', href: `/organizations/${id}/edit` as Href, disabled: !isOwner },
+    { key: 'organization-info', label: '団体情報', href: `/organizations/${id}/edit` as Href, disabled: !canOpenOrganizationInfo },
     { key: 'organization-members', label: 'メンバー管理', href: `/organizations/${id}/members` as Href, groupLabel: 'メンバー管理' },
     {
       key: 'organization-members-owner-transfer',
@@ -233,7 +244,7 @@ export function useNavMenu() {
       contextLabel: organization?.name ?? '団体',
       contextItems: buildOrganizationContextItems(
         context.organizationId,
-        organization?.current_person_role === 'OWNER',
+        canEditOrganization(organization?.current_person_role),
         !!organization?.accounting_enabled
       ),
       backTo: ORGANIZATION_BACK_TO,

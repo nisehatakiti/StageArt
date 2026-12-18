@@ -22,6 +22,7 @@ use StageArt\Application\OrganizationInvitation\ResendOrganizationInvitationComm
 use StageArt\Application\OrganizationInvitation\ResendOrganizationInvitationUseCase;
 use StageArt\Application\ParticipantInvitation\InvitationRecipientNotEligibleException;
 use StageArt\Application\RateLimit\InvitationRateLimit;
+use StageArt\Domain\Shared\Uuid;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -191,8 +192,14 @@ final class OrganizationInvitationRestController
      */
     public function cancel(WP_REST_Request $request)
     {
+        $invitationId = (string) $request->get_param('id');
+
+        if (! Uuid::isValid($invitationId)) {
+            return self::invalidInvitationId();
+        }
+
         try {
-            $command = new CancelOrganizationInvitationCommand((string) $request->get_param('id'), get_current_user_id());
+            $command = new CancelOrganizationInvitationCommand($invitationId, get_current_user_id());
 
             return new WP_REST_Response($this->cancelInvitation->execute($command)->toArray(), 200);
         } catch (OrganizationAccessDeniedException $exception) {
@@ -211,8 +218,14 @@ final class OrganizationInvitationRestController
      */
     public function resend(WP_REST_Request $request)
     {
+        $invitationId = (string) $request->get_param('id');
+
+        if (! Uuid::isValid($invitationId)) {
+            return self::invalidInvitationId();
+        }
+
         try {
-            $command = new ResendOrganizationInvitationCommand((string) $request->get_param('id'), get_current_user_id());
+            $command = new ResendOrganizationInvitationCommand($invitationId, get_current_user_id());
 
             return new WP_REST_Response($this->resendInvitation->execute($command)->toArray(), 200);
         } catch (OrganizationAccessDeniedException $exception) {
@@ -224,6 +237,17 @@ final class OrganizationInvitationRestController
         } catch (OrganizationInvitationNotPendingException $exception) {
             return new WP_Error('stageart_organization_invitation_not_pending', $exception->getMessage(), ['status' => 422]);
         }
+    }
+
+    /**
+     * D-2 (PO決定 2026-12-02): the manager routes' {id} must be a UUID.
+     * Anything else is 422 before any lookup; a well-formed id that names
+     * no invitation stays 404. Only the format is checked here, so every
+     * other refusal keeps its own status.
+     */
+    private static function invalidInvitationId(): WP_Error
+    {
+        return new WP_Error('stageart_organization_invitation_id_invalid', 'The invitation id is not a valid UUID.', ['status' => 422]);
     }
 
     /**

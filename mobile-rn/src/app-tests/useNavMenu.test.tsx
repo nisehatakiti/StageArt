@@ -137,9 +137,39 @@ describe('useNavMenu', () => {
     const { result } = await renderHook(() => useNavMenu(), { wrapper });
 
     await waitFor(() => expect(result.current.contextType).toBe('organization'));
+    // D-3: wait for the Organization itself, so the role (not a loading snapshot) decides.
+    await waitFor(() => expect(result.current.contextLabel).toBe(orgTwo.name));
     const info = result.current.contextItems.find((item) => item.key === 'organization-info');
     expect(info?.disabled).toBe(true);
     expect(result.current.contextItems.some((item) => item.key === 'organization-invite')).toBe(false);
+  });
+
+  /**
+   * D-3 (PO決定 2026-12-02): the Organization Manager opens 団体情報 like
+   * the Owner (the edit screen and UpdateOrganizationUseCase already allow
+   * it), and gets exactly the same menu items - nothing Owner-only is added.
+   */
+  it('enables 団体情報 for an ORGANIZATION_MANAGER without adding any item', async () => {
+    const orgManaged = { ...orgOne, id: 'org-3', name: '□□座', current_person_role: 'ORGANIZATION_MANAGER' };
+    mockPathname = `/organizations/${orgManaged.id}`;
+    mockFetchRoutes([
+      { test: (url) => url.endsWith('/organizations'), status: 200, body: [orgManaged] },
+      { test: (url) => url.endsWith('/productions'), status: 200, body: [] },
+      { test: (url) => url.endsWith('/projects'), status: 200, body: [] },
+    ]);
+
+    const { result } = await renderHook(() => useNavMenu(), { wrapper });
+
+    await waitFor(() => expect(result.current.contextLabel).toBe(orgManaged.name));
+    const info = result.current.contextItems.find((item) => item.key === 'organization-info');
+    expect(info?.disabled).toBe(false);
+    expect(info?.href).toBe(`/organizations/${orgManaged.id}/edit`);
+    expect(result.current.contextItems.map((item) => item.key)).toEqual([
+      'organization-info',
+      'organization-members',
+      'organization-members-owner-transfer',
+      'organization-productions',
+    ]);
   });
 
   it('switches to Production Context on a /productions/{id} route, disabling management items for a non-manager', async () => {

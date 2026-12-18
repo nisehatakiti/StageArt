@@ -28,6 +28,7 @@ use StageArt\Application\ParticipantInvitation\ParticipantInvitationResendLimitE
 use StageArt\Application\ParticipantInvitation\ParticipantInvitationSendLimitException;
 use StageArt\Application\Production\ProductionNotFoundException;
 use StageArt\Application\RateLimit\InvitationRateLimit;
+use StageArt\Domain\Shared\Uuid;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -180,8 +181,14 @@ final class ParticipantInvitationRestController
      */
     public function resend(WP_REST_Request $request)
     {
+        $invitationId = (string) $request->get_param('id');
+
+        if (! Uuid::isValid($invitationId)) {
+            return self::invalidInvitationId();
+        }
+
         try {
-            $command = new ResendParticipantInvitationCommand((string) $request->get_param('id'), get_current_user_id());
+            $command = new ResendParticipantInvitationCommand($invitationId, get_current_user_id());
 
             return new WP_REST_Response($this->resendParticipantInvitation->execute($command)->toArray(), 200);
         } catch (ParticipantInvitationAccessDeniedException $exception) {
@@ -202,8 +209,14 @@ final class ParticipantInvitationRestController
      */
     public function cancel(WP_REST_Request $request)
     {
+        $invitationId = (string) $request->get_param('id');
+
+        if (! Uuid::isValid($invitationId)) {
+            return self::invalidInvitationId();
+        }
+
         try {
-            $command = new CancelParticipantInvitationCommand((string) $request->get_param('id'), get_current_user_id());
+            $command = new CancelParticipantInvitationCommand($invitationId, get_current_user_id());
 
             return new WP_REST_Response($this->cancelParticipantInvitation->execute($command)->toArray(), 200);
         } catch (ParticipantInvitationAccessDeniedException $exception) {
@@ -233,6 +246,18 @@ final class ParticipantInvitationRestController
         } catch (ParticipantInvitationNotFoundException $exception) {
             return new WP_Error('stageart_participant_invitation_not_found', 'The invitation was not found.', ['status' => 404]);
         }
+    }
+
+    /**
+     * D-2 (PO決定 2026-12-02): the manager routes' {id} must be a UUID.
+     * Anything else is 422 before any lookup; a well-formed id that names
+     * no invitation stays 404. Only the format is checked here, so every
+     * other refusal keeps its own status. The invitee's own
+     * `GET /me/participant-invitations/{id}` is unchanged (always 404).
+     */
+    private static function invalidInvitationId(): WP_Error
+    {
+        return new WP_Error('stageart_participant_invitation_id_invalid', 'The invitation id is not a valid UUID.', ['status' => 422]);
     }
 
     /**

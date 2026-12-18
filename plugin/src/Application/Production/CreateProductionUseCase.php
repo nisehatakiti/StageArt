@@ -19,8 +19,10 @@ use StageArt\Domain\Project\ProjectRepositoryInterface;
 use StageArt\Domain\UserAccount\UserAccountRepositoryInterface;
 
 /**
- * Creation itself is gated at Organization Scope (only an Organization
- * Owner may create a Production in one of their Projects), the same
+ * Creation itself is gated at Organization Scope (an Organization Owner or
+ * Organization Manager - D-4, PO決定 2026-12-02 - may create a Production
+ * in one of the Organization's existing Projects; creating the Project
+ * itself stays Owner-only in CreateProjectUseCase), the same
  * principle CreateProjectUseCase uses for creating a Project: this is
  * "establishing a new resource within the Organization's structure," not
  * an ongoing Production-Scope operation, so it does not conflict with
@@ -83,8 +85,8 @@ final class CreateProductionUseCase
             throw new ProjectNotFoundException($command->projectId);
         }
 
-        if (! $this->authorization->hasRole($requester, $project->organizationId(), [RoleKey::OWNER])) {
-            throw new ProductionAccessDeniedException('Only an Organization Owner can create a Production in this Project.');
+        if (! $this->authorization->hasRole($requester, $project->organizationId(), [RoleKey::OWNER, RoleKey::ORGANIZATION_MANAGER])) {
+            throw new ProductionAccessDeniedException('Only an Organization Owner or Organization Manager can create a Production in this Project.');
         }
 
         $primaryManagerPersonId = PersonId::fromString($command->primaryManagerPersonId);

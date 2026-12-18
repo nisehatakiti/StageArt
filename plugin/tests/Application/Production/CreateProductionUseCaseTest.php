@@ -242,4 +242,128 @@ final class CreateProductionUseCaseTest extends TestCase
         $this->assertSame('autumn-play-8', $result->slug);
         $this->assertNull($result->publishedAt);
     }
+
+    // --- D-4 (PO決定 2026-12-02): an Organization Manager creates Productions like the Owner ---
+
+    /** An ACTIVE Person of the Organization with the given Role and an ACTIVE UserAccount. */
+    private function givenMember(Project $project, int $wordPressUserId, RoleKey $role): Person
+    {
+        $person = Person::create($wordPressUserId);
+        $this->people->save($person);
+        $this->memberships->save(Membership::create($project->organizationId(), $person->id(), $role));
+        $this->userAccounts->save(UserAccount::create($person->id()));
+
+        return $person;
+    }
+
+    public function test_organization_manager_can_create_production_as_its_primary_manager(): void
+    {
+        [, $project] = $this->givenOrganizationWithOwnerAndProject(1);
+        $manager = $this->givenMember($project, 2, RoleKey::organizationManager());
+
+        $result = $this->useCase->execute(new CreateProductionCommand(2, $project->id()->toString(), 'Winter Play', 'winter-play', $manager->id()->toString(), '第2回公演'));
+
+        $this->assertSame('Winter Play', $result->name);
+        $this->assertSame('winter-play', $result->slug);
+        $this->assertSame('第2回公演', $result->titleHeading);
+        $this->assertSame('PLANNING', $result->status);
+        $this->assertNull($result->publishedAt);
+        $this->assertTrue($result->isPrimaryManager);
+
+        $production = $this->productions->findById(ProductionId::fromString($result->id));
+        $this->assertNotNull($production);
+        $this->assertTrue($production->projectId()->equals($project->id()), 'Created in the Project that was chosen');
+        $this->assertTrue($production->primaryManagerPersonId()->equals($manager->id()));
+    }
+
+    public function test_organization_manager_can_name_another_eligible_member_as_primary_manager(): void
+    {
+        [, $project, $owner] = $this->givenOrganizationWithOwnerAndProject(1);
+        $this->givenMember($project, 2, RoleKey::organizationManager());
+
+        $result = $this->useCase->execute(new CreateProductionCommand(2, $project->id()->toString(), 'Winter Play', 'winter-play-2', $owner->id()->toString()));
+
+        $this->assertFalse($result->isPrimaryManager);
+        $production = $this->productions->findById(ProductionId::fromString($result->id));
+        $this->assertTrue($production->primaryManagerPersonId()->equals($owner->id()));
+    }
+
+    public function test_organization_manager_is_held_to_the_same_primary_manager_rules(): void
+    {
+        [, $project] = $this->givenOrganizationWithOwnerAndProject(1);
+        $this->givenMember($project, 2, RoleKey::organizationManager());
+        $outsider = Person::create(3);
+        $this->people->save($outsider);
+        $this->userAccounts->save(UserAccount::create($outsider->id()));
+
+        try {
+            $this->useCase->execute(new CreateProductionCommand(2, $project->id()->toString(), 'Winter Play', 'winter-play-3', $outsider->id()->toString()));
+            $this->fail('A PrimaryManager without a Membership must be refused.');
+        } catch (PrimaryManagerNotEligibleException $exception) {
+            $this->assertSame([], $this->productions->findByProjectIds([$project->id()]));
+        }
+    }
+
+    public function test_organization_manager_of_another_organization_cannot_create_here(): void
+    {
+        [, $project] = $this->givenOrganizationWithOwnerAndProject(1);
+
+        $otherOrganization = Organization::create(new OrganizationName('Other Co'));
+        $this->organizations->save($otherOrganization);
+        $otherProject = Project::create($otherOrganization->id(), 'Other Season');
+        $this->projects->save($otherProject);
+        $manager = $this->givenMember($otherProject, 2, RoleKey::organizationManager());
+
+        $this->expectException(ProductionAccessDeniedException::class);
+
+        $this->useCase->execute(new CreateProductionCommand(2, $project->id()->toString(), 'Winter Play', 'winter-play-4', $manager->id()->toString()));
+    }
+
+    /**
+     * @return array<string, array{0: ?string}>
+     */
+    public function peopleWhoMayNotCreate(): array
+    {
+        return [
+            'a plain MEMBER' => [RoleKey::MEMBER],
+            'a member holding a Production role key' => [RoleKey::ACCOUNTING_MANAGER],
+            'a Person with no Membership' => [null],
+        ];
+    }
+
+    /**
+     * @dataProvider peopleWhoMayNotCreate
+     */
+    public function test_creation_is_refused_for_anyone_but_the_owner_or_an_organization_manager(?string $role): void
+    {
+        [, $project, $owner] = $this->givenOrganizationWithOwnerAndProject(1);
+
+        if ($role !== null) {
+            $this->givenMember($project, 2, RoleKey::fromString($role));
+        } else {
+            $this->people->save(Person::create(2));
+        }
+
+        try {
+            $this->useCase->execute(new CreateProductionCommand(2, $project->id()->toString(), 'Winter Play', 'winter-play-5', $owner->id()->toString()));
+            $this->fail('Creation must be refused.');
+        } catch (ProductionAccessDeniedException $exception) {
+            $this->assertSame([], $this->productions->findByProjectIds([$project->id()]), 'Nothing was created');
+        }
+    }
+
+    public function test_a_membership_that_is_not_active_does_not_count_as_organization_manager(): void
+    {
+        [, $project, $owner] = $this->givenOrganizationWithOwnerAndProject(1);
+        $requester = Person::create(2);
+        $this->people->save($requester);
+        $this->userAccounts->save(UserAccount::create($requester->id()));
+        $pending = Membership::requestMembership($project->organizationId(), $requester->id());
+        $pending->changeRole(RoleKey::organizationManager());
+        $this->memberships->save($pending);
+
+        $this->expectException(ProductionAccessDeniedException::class);
+
+        $this->useCase->execute(new CreateProductionCommand(2, $project->id()->toString(), 'Winter Play', 'winter-play-6', $owner->id()->toString()));
+    }
 }
